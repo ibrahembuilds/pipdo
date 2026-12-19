@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pipdo — Your open-source desktop assistant</title>
+<meta name="description" content="Speak or type a task and let Pipdo click, type or guide you through Windows. Try the interactive demo and get the free desktop download.">
+<link rel="canonical" href="https://pipdo.site/"><meta name="theme-color" content="#b9e1fa">
+<meta property="og:title" content="Say it. Pipdo does it."><meta property="og:description" content="An open-source desktop assistant for Windows. Plus a screenshot companion for Mac and Linux.">
+<meta property="og:type" content="website"><meta property="og:image" content="https://pipdo.site/preview.png">
+<link rel="icon" href="mark.svg"><link rel="preload" href="archivo.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css"><script src="app.js" defer></script></head>
+<body id="top"><main>
+<section class="scene">
+<img class="balloon" src="balloon.svg" alt="">
+<header><a class="brand" href="#top"><img src="mark.svg" alt="" width="42" height="42">Pipdo</a><nav aria-label="Primary"><a href="#how">How it works</a><a href="#downloads">Downloads</a><a href="#faq">FAQ</a></nav>
+<a class="star" href="https://github.com/ibrahembuilds/pipdo" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" aria-hidden="true"><path d="m12 2 3.1 6.4 7 .97-5.1 4.95 1.2 7-6.2-3.3-6.2 3.3 1.2-7-5.1-4.95 7-.97Z"/></svg> Star on GitHub</a></header>
+<div class="intro">
+<h1>Say it. <em>Pipdo does it.</em></h1>
+<p>Meet your open-source desktop assistant. Speak or type a task and watch Pipdo click, type, and guide you through Windows.</p>
+<div class="actions"><a class="button primary" href="https://github.com/ibrahembuilds/pipdo/releases/latest/download/Pipdo-Windows-x64.zip"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M1 3.8 10.3 2.5v9H1zm10.6-1.5L23 .7v10.8H11.6zM1 12.7h9.3v9L1 20.3zm10.6 0H23v10.8l-11.4-1.6z"/></svg>Download for Windows</a>
+<button class="button secondary" id="play"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4.6Q6 2 8.4 3.6l13 7Q23 12 21.4 13.4l-13 7Q6 22 6 19.4Z" fill="currentColor"/></svg><span>Play demo</span></button></div>
+<a class="other" href="#downloads">macOS &amp; Linux companion <span>↓</span></a></div>
+<div class="demo" aria-label="Simulated Pipdo example">
+<div class="command"><div class="command-top"><div class="small-brand"><img src="mark.svg" width="31" height="31" alt="">Pipdo</div>
+<div class="keys" aria-label="Default shortcut"><kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>Space</kbd></div></div>
+<div class="speech"><span class="mic"><svg viewBox="0 0 24 24" aria-hidden="true" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 11a7 7 0 0 0 14 0m-7 7v4"/></svg></span><span id="prompt">Open Notepad and make a packing list for Lisbon.</span></div>
+<div class="bar"><div class="modes" role="group" aria-label="Choose a demo"><button aria-pressed="true" data-mode="0"><svg viewBox="0 0 24 24"><path d="M3 3l18 7-9 2-2 9zM13 13l7 7"/></svg>Do it</button><button aria-pressed="false" data-mode="1"><svg viewBox="0 0 24 24"><path d="M1 12Q12-5 23 12Q12 29 1 12Z"/><circle cx="12" cy="12" r="3"/></svg>Show me</button><button aria-pressed="false" data-mode="2"><svg viewBox="0 0 24 24"><path d="M4 17Q-3 2 12 2C26 2 25 22 11 21l-8 1zM9 9a3 3 0 1 1 4 3l-1 2m0 3h.1"/></svg>Ask</button></div>
+<button class="start" id="start" aria-label="Run demo"><svg viewBox="0 0 24 24"><path d="M12 20V4m-7 7 7-7 7 7"/></svg></button></div></div>
+<div class="paper"><div class="paperhead"><span class="notebook"></span>Lisbon.txt — Notepad <span class="dots">−　□　×</span></div><div class="menu"><span id="file">File</span>　 Edit　 View</div>
+<div class="paperbody"><div id="typed">Packing list for Lisbon
+
+☐ Passport
+☐ Walking shoes
+☐ Phone charger</div><div id="answer" hidden></div></div></div>
+<div id="result" role="status" aria-live="polite">Example · Select a mode to try it</div>
+</div></section>
+<section class="wrap" id="how">
+<h2>One shortcut. Three ways to help.</h2>
+<div class="guide"><div class="examples">
+<button data-mode="0" aria-pressed="true"><b>Do it</b><span>Say “Make a packing list in Notepad.” Pipdo opens the app and types the list.</span></button>
+<button data-mode="1" aria-pressed="false"><b>Show me</b><span>Ask where to save the file. Pipdo points to the next control and leaves the click to you.</span></button>
+<button data-mode="2" aria-pressed="false"><b>Ask</b><span>Ask what’s missing from your list. Get an answer about what’s visible, without changing the document.</span></button>
+</div>
+<div class="preview"><img src="home.png" loading="lazy" width="1280" height="830" alt="Pipdo Home showing the three modes, task box, voice button and recent tasks"><a href="home.png" target="_blank" rel="noopener">Open full screenshot ↗</a></div></div></section>
+<section class="download" id="downloads"><div class="wrap">
+<h2>Get Pipdo</h2><p>Free and open source under the MIT license.</p>
+<div class="systems">
+<article><h3>Windows</h3><b>Full desktop app · x64</b><p>Voice, keyboard shortcuts, desktop actions, guidance and screen questions. Requires Microsoft Edge.</p><p>Extract the ZIP and open <strong>Pipdo.exe</strong>. This preview is unsigned.</p><a class="button primary" href="https://github.com/ibrahembuilds/pipdo/releases/latest/download/Pipdo-Windows-x64.zip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg> Windows ZIP · 41 MB</a></article>
+<article><h3>macOS</h3><b>Companion · Read-only</b><p>Get answers or step-by-step help from a screenshot you choose. Desktop control and voice are Windows-only.</p><p>Requires Python 3.9+ and Ollama with a local vision model. <a href="https://github.com/ibrahembuilds/pipdo/tree/main/companion">Setup guide ↗</a></p><a class="button secondary" href="https://github.com/ibrahembuilds/pipdo/releases/latest/download/Pipdo-Companion-macOS.zip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg> macOS ZIP</a></article><article><h3>Linux</h3><b>Companion · Read-only</b><p>Get answers or step-by-step help from a screenshot you choose. Desktop control and voice are Windows-only.</p><p>Requires Python 3.9+ and Ollama with a local vision model. <a href="https://github.com/ibrahembuilds/pipdo/tree/main/companion">Setup guide ↗</a></p><a class="button secondary" href="https://github.com/ibrahembuilds/pipdo/releases/latest/download/Pipdo-Companion-Linux.tar.gz"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg> Linux TAR.GZ</a></article>
+</div><a href="https://github.com/ibrahembuilds/pipdo/releases/latest">Release notes and checksums ↗</a></div></section>
+<section class="wrap faq" id="faq"><h2>Questions?</h2>
+<details><summary>Can I change the shortcut?</summary><p>Yes. While Pipdo is open on Windows, press Ctrl + Shift + Space from another app. To change it, open Home → Settings → Quick panel shortcut. Choose your combination and save it. Ctrl + M starts dictation in Pipdo.</p></details>
+<details><summary>Does Pipdo need a paid AI subscription?</summary><p>Simple commands like “Open Calculator” run locally without AI. For more complex tasks, connect a compatible model in Connections. You can run a local vision model or use a supported AI provider. Your provider may charge for use.</p></details>
+<details><summary>What can the AI see?</summary><p>For screen tasks, your chosen AI can receive screenshots, window details, task text and attachments. Close sensitive content first. Use a local model to keep inference on your computer. The companion only reads images you select.</p></details>
+<details><summary>How do I stop a task?</summary><p>Move the mouse to pause. Press Esc twice to stop. Pipdo checks for sensitive actions, but AI can make mistakes. Supervise tasks and review requests before approving.</p></details>
+<details><summary>Can I contribute?</summary><p>Yes. <a href="https://github.com/ibrahembuilds/pipdo">Explore the source code</a>, report an issue or submit a pull request on GitHub. You can also star the repository to help others find Pipdo.</p></details></section>
+</main><footer><a class="brand" href="#top"><img src="mark.svg" alt="" width="42" height="42">Pipdo</a><span>© 2026 Pipdo</span><a class="star" href="https://github.com/ibrahembuilds/pipdo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" aria-hidden="true"><path d="m12 2 3.1 6.4 7 .97-5.1 4.95 1.2 7-6.2-3.3-6.2 3.3 1.2-7-5.1-4.95 7-.97Z"/></svg> Star on GitHub</a></footer></body></html>
