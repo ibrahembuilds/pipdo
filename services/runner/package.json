@@ -1,0 +1,16 @@
+{
+  "name": "@copy-my-job/runner",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Local runner: workflows, report verification, run store, browser and Windows steps.",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "bin": {
+    "cmj": "./src/cli.ts"
+  },
+  "dependencies": {
+    "playwright-core": "^1.66.0"
+  }
+}

@@ -1,0 +1,13 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Pipdo Companion</title>
+<meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="mark.svg"><link rel="stylesheet" href="style.css"><script defer src="app.js"></script></head>
+<body><main><header><img src="mark.svg" alt=""> Pipdo Companion <a href="https://github.com/ibrahembuilds/pipdo" target="_blank" rel="noreferrer">☆ Star on GitHub</a></header>
+<h1>What’s on your screen?</h1><p>Choose a screenshot to ask a question or get step-by-step guidance. Pipdo sends only the image and question you choose to Ollama on this computer.</p>
+<form><div><select id="model" aria-label="Local model"></select><button type="button" id="refresh">Refresh models</button></div>
+<div id="models" role="status"></div>
+<label for="file">Screenshot · PNG or JPEG</label><input type="file" id="file" accept="image/png,image/jpeg" required>
+<img id="preview" alt="Selected screenshot" hidden>
+<label for="question">Your question</label><textarea required id="question" maxlength="2000" rows="3" placeholder="How do I export this as a PDF?"></textarea>
+<div><button id="ask">Ask Pipdo</button><button id="guide">Show me the steps</button></div></form>
+<article aria-live="polite" hidden></article>
+<footer>Read-only · You perform the steps yourself. Close the terminal to stop Pipdo.</footer></main></body></html>

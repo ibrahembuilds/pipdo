@@ -1,0 +1,35 @@
+{
+  "id": "campaign-daily",
+  "revision": 1,
+  "name": "Campaign report · daily",
+  "workspace": "demo-fixture",
+  "timezone": "Asia/Kuala_Lumpur",
+  "currency": "RM",
+  "source": {
+    "url": "http://127.0.0.1:4777/reports/campaigns",
+    "dateLabel": "Report date",
+    "applyButton": "Apply",
+    "exportButton": "Export CSV",
+    "totalTestId": "total-spend",
+    "signInPath": "/login"
+  },
+  "permissions": {
+    "origins": ["http://127.0.0.1:4777"],
+    "folders": ["output/demo-fixture"],
+    "apps": ["notepad.exe"]
+  },
+  "contract": {
+    "columns": { "date": "Date", "campaign": "Campaign", "spend": "Spend", "leads": "Leads" },
+    "minRows": 1
+  },
+  "rules": { "cplAbove": "50.00" },
+  "output": {
+    "folder": "output/demo-fixture",
+    "csv": "campaign-report-{{reportDate}}.csv",
+    "summary": "campaign-report-{{reportDate}}.txt",
+    "draft": "client-update-{{reportDate}}.txt",
+    "receipt": "receipt-{{reportDate}}.md"
+  },
+  "display": { "notepad": true },
+  "draftTemplate": "Hi team,\n\nHere is the campaign summary for {{reportDate}}.\n\n- Spend: {{currency}} {{totalSpend}}\n- Leads: {{totalLeads}}\n- Cost per lead: {{costPerLeadText}}\n- Top campaign by spend: {{topCampaign}}\n\nNeeds attention:\n{{flaggedList}}\n\nBest regards\n\n[DRAFT - review before sending. Copy My Job never sends this.]\n"
+}

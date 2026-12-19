@@ -1,0 +1,52 @@
+// Build a fresh, allowlisted Windows distribution. Never copy the development profile.
+import {cpSync,copyFileSync,mkdirSync,mkdtempSync,writeFileSync,readdirSync} from 'node:fs';
+import {join,resolve} from 'node:path';
+import {execFileSync} from 'node:child_process';
+import {ensureHelper} from '../services/agent/src/helper.ts';
+
+if(process.platform !== 'win32' || process.arch !== 'x64' || +process.versions.node.split('.')[0] < 26) throw Error('Run with Windows x64 Node 26+');
+process.chdir(resolve(import.meta.dirname,'..'));
+mkdirSync('output/release',{recursive:true});
+const stage=mkdtempSync(resolve('output/build-'));
+const root=join(stage,'Pipdo');
+const copy=(src,dest=src)=>cpSync(src,join(root,dest),{recursive:true,filter:p=>!/(?:^|[\\/])(?:\.env.*|\.data|\.git|__pycache__|.*\.log|.*\.lnk)$/.test(p)});
+for(const file of ['LICENSE','README.md','package.json','config/models.example.json','workflows/campaign-daily.fixture.json',
+  'apps/desktop/dist','apps/desktop/public/pipdo.ico','native/win','native/uia','services/runner/fixtures/portal.ts',
+  'node_modules/playwright-core','notices/LobeHub.txt']) copy(file);
+for(const dir of ['packages/model-hub','services/agent','services/runner','services/app-server']){
+  copy(dir+'/package.json');
+  for(const f of readdirSync(dir+'/src',{recursive:true})) if(f.endsWith('.ts')) copy(dir+'/src/'+f);
+}
+for(const dep of ['react','react-dom','scheduler','@fontsource-variable/archivo','@fontsource/ibm-plex-mono']) {
+  copy('node_modules/'+dep+'/LICENSE','notices/'+dep.split('/').at(-1)+'.txt');
+}
+mkdirSync(join(root,'runtime'));
+copyFileSync(process.execPath,join(root,'runtime','node.exe'));
+const license=await fetch('https://raw.githubusercontent.com/nodejs/node/'+process.version+'/LICENSE');
+if(!license.ok) throw Error('Node license unavailable');
+writeFileSync(join(root,'runtime','LICENSE.txt'),await license.text());
+const win=process.env.SystemRoot;
+execFileSync(join(win,'Microsoft.NET/Framework64/v4.0.30319/csc.exe'),[
+  '-nologo','-target:winexe','-optimize+','-define:PORTABLE','-r:System.Windows.Forms.dll',
+  '-r:'+join(win,'Microsoft.NET/assembly/GAC_MSIL/System.Speech/v4.0_4.0.0.0__31bf3856ad364e35/System.Speech.dll'),
+  '-win32icon:'+resolve('apps/desktop/public/pipdo.ico'),'-out:'+join(root,'Pipdo.exe'),resolve('native/win/Pipdo.cs')
+],{windowsHide:true,stdio:'inherit'});
+ensureHelper(root);
+writeFileSync(join(root,'START HERE.txt'),[
+ 'Pipdo for Windows x64','',
+ 'Extract the whole ZIP to a writable folder. Double-click Pipdo.exe. Requires Microsoft Edge.',
+ 'Press Ctrl+Shift+Space while Pipdo is running. Change this in Home > Settings.',
+ 'Try Open Calculator. For screen AI, select a provider in Connections.',
+ 'Task text and screen content may go to the provider. Review sensitive actions.',
+ 'Move your mouse to pause. Press Esc twice to stop.',
+ 'The optional desktop shortcut script is in native/win/install-shortcut.ps1.',
+ 'This unsigned preview keeps your settings and task history inside .data in this folder.',
+ 'Do not share the folder after use. Share the original release ZIP instead.',
+ 'Source and support at https://github.com/ibrahembuilds/pipdo'
+].join('\r\n'));
+const files=readdirSync(root,{recursive:true});
+if(files.some(p=>/^(?:\.data[\\/](?!bin(?:[\\/]|$))|config[\\/]models\.json|output[\\/])/.test(p))) throw Error('Unexpected data in package');
+const archive=resolve('output/release/Pipdo-Windows-x64.zip');
+execFileSync('tar.exe',['-a','-cf',archive,'-C',stage,'Pipdo'],{windowsHide:true});
+console.log(archive);
+

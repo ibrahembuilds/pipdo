@@ -1,0 +1,10 @@
+{
+  "name": "@copy-my-job/agent",
+  "private": true,
+  "version": "0.1.0",
+  "description": "The screen agent: looks at the screen, decides with your AI, moves the mouse and types. Windows only.",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  }
+}

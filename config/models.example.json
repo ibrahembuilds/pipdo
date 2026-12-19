@@ -1,0 +1,83 @@
+{
+  "_readme": "Copy this file to config/models.json and edit it. models.json is git-ignored. Keys are never stored here: only the NAME of the environment variable that holds each key.",
+  "dataDir": ".data",
+  "policy": {
+    "_readme": "This is a TEST policy: free tiers that may train on prompts are allowed. Client workspaces must use allowMayTrain=false.",
+    "mode": "approved-cloud",
+    "allowPaid": false,
+    "allowMayTrain": true,
+    "subscriptionDailyCap": 60
+  },
+  "council": {
+    "seats": ["claude", "codex", "opencode-free"],
+    "chairman": "claude",
+    "timeoutMs": 420000
+  },
+  "providers": [
+    {
+      "id": "claude",
+      "type": "claude-code",
+      "label": "Claude (your subscription, official Claude Code CLI)",
+      "model": null,
+      "billing": "subscription"
+    },
+    {
+      "id": "codex",
+      "type": "codex",
+      "label": "Codex (your ChatGPT plan, official Codex CLI)",
+      "model": null,
+      "billing": "subscription"
+    },
+    {
+      "id": "opencode-free",
+      "type": "opencode",
+      "label": "OpenCode free model (test data only)",
+      "model": "opencode/deepseek-v4.1-flash-free",
+      "billing": "free",
+      "dataUse": "may-train"
+    },
+    {
+      "id": "gemma-free",
+      "type": "opencode",
+      "label": "Google Gemma via OpenRouter, free (test data only)",
+      "model": "openrouter/google/gemma-4-31b-it:free",
+      "billing": "free",
+      "dataUse": "may-train"
+    },
+    {
+      "id": "openrouter",
+      "type": "openai-compatible",
+      "label": "OpenRouter (paid, any model by name)",
+      "baseUrl": "https://openrouter.ai/api/v1",
+      "apiKeyEnv": "OPENROUTER_API_KEY",
+      "model": "openrouter/auto",
+      "billing": "per-token"
+    },
+    {
+      "id": "gemini",
+      "type": "openai-compatible",
+      "label": "Gemini API (AI Studio key)",
+      "baseUrl": "https://generativelanguage.googleapis.com/v1beta/openai",
+      "apiKeyEnv": "GEMINI_API_KEY",
+      "model": "gemini-flash-latest",
+      "billing": "per-token"
+    },
+    {
+      "id": "ollama",
+      "type": "openai-compatible",
+      "label": "Ollama on this laptop",
+      "baseUrl": "http://127.0.0.1:11434/v1",
+      "model": "qwen3:4b",
+      "local": true
+    },
+    {
+      "id": "lmstudio",
+      "type": "openai-compatible",
+      "label": "LM Studio on this laptop",
+      "baseUrl": "http://127.0.0.1:1234/v1",
+      "model": "local-model",
+      "local": true,
+      "enabled": false
+    }
+  ]
+}

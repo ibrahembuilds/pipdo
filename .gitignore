@@ -1,0 +1,27 @@
+node_modules/
+.data/
+runs/
+config/models.json
+*.log
+output/
+.playwright-mcp/
+apps/desktop/dist/
+
+# Developer workspaces, machine-specific links and private reports
+*.lnk
+.env
+.env.*
+*.pem
+*.pfx
+*.key
+*.sqlite*
+*.exe
+*.zip
+*.tar.gz
+__pycache__/
+.dashboard/
+docs/council/
+docs/screenshots/v1/
+docs/screenshots/0*.png
+Desktop_AI_Agent_System_Design.md
+docs/BUILD_PLAN.md
