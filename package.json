@@ -1,7 +1,7 @@
 {
   "name": "copy-my-job",
   "private": true,
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Local-first Windows desktop AI agent that learns and runs repetitive work.",
   "type": "module",
   "engines": {
@@ -9,7 +9,7 @@
   },
   "scripts": {
     "hub": "node packages/model-hub/src/cli.ts",
-    "test": "node --test \"packages/*/test/*.test.ts\" \"services/*/test/*.test.ts\"",
+    "test": "node --test \"packages/*/test/*.test.ts\" \"services/*/test/*.test.ts\" \"apps/*/test/*.test.ts\"",
     "typecheck": "tsc -p tsconfig.json && tsc -p apps/desktop/tsconfig.json",
     "cmj": "node services/runner/src/cli.ts",
     "test:fast": "node --test \"packages/*/test/*.test.ts\" services/runner/test/core.test.ts",

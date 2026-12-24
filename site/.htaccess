@@ -17,11 +17,15 @@ RewriteRule ^ https://pipdo.site%{REQUEST_URI} [L,R=301]
 Header set X-Content-Type-Options "nosniff"
 Header set Referrer-Policy "strict-origin-when-cross-origin"
 Header set X-Frame-Options "SAMEORIGIN"
-<FilesMatch "\.(html|js|css|xml|txt|json)$">
+<FilesMatch "\.(html|xml|txt|json)$">
 Header set Cache-Control "no-cache"
 </FilesMatch>
-<FilesMatch "\.(webp|png|svg|woff2)$">
-Header set Cache-Control "public, max-age=604800"
+# The pages ask for these with a fingerprint (style.css?v=…), so a change gets a new address.
+<FilesMatch "\.(css|js|woff2)$">
+Header set Cache-Control "public, max-age=31536000, immutable"
+</FilesMatch>
+<FilesMatch "\.(webp|png|svg)$">
+Header set Cache-Control "public, max-age=2592000"
 </FilesMatch>
 <FilesMatch "\.(exe|zip|gz)$">
 Header set Content-Disposition "attachment"

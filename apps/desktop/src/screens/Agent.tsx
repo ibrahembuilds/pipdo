@@ -11,7 +11,9 @@ import type { Attached } from '../examples.tsx';
 import { ExampleChips, EXAMPLES_MAX, readExample } from '../examples.tsx';
 import type { StampKind } from '../ui.tsx';
 import { Logo, Stamp } from '../ui.tsx';
+import { LivePanel, LiveStart } from '../live.tsx';
 import { RoutineStrip, SaveAsRoutine } from '../routines.tsx';
+import { ConnectFirst } from '../signin.tsx';
 import { useApp } from '../store.tsx';
 import { modelLine, modelShort } from '../tune.tsx';
 import type { Draft } from '../tasklists.tsx';
@@ -104,7 +106,7 @@ function phaseText(t: AgentTaskView): string {
 
 /** The running task, live; afterwards, what happened. */
 function TaskSlip({ t, onAgain }: { t: AgentTaskView; onAgain: (mode: AgentMode) => void }) {
-  const { stopTask, pauseTask, steer } = useApp();
+  const { stopTask, pauseTask, steer, agent } = useApp();
   const [now, setNow] = useState(Date.now());
   const [note, setNote] = useState('');
   const [reply, setReply] = useState('');
@@ -143,7 +145,7 @@ function TaskSlip({ t, onAgain }: { t: AgentTaskView; onAgain: (mode: AgentMode)
             {t.list ? `Task ${t.list.index + 1} of ${t.list.total} · ` : ''}
             {t.routine ? `${t.routine.name.slice(0, 60)} · ` : ''}
             {t.repeat === 'steps' ? 'Saved steps · no AI' : t.instant ? 'Instant · no AI needed' : [t.brainLabel ?? 'AI', modelLine(t.model, t.effort)].filter(Boolean).join(' · ')} · {MODE_NAME[t.mode] ?? t.mode}
-            {t.spoken ? ' · You said' : ''}
+            {t.live ? ' · Live' : t.spoken ? ' · You said' : ''}
             {t.via ? ` · Asked by ${t.via}` : ''}
           </p>
           <h2 className="task-title">{t.task}</h2>
@@ -183,7 +185,7 @@ function TaskSlip({ t, onAgain }: { t: AgentTaskView; onAgain: (mode: AgentMode)
           </ol>
         ) : null}
 
-        {chat.length ? (
+        {chat.length && !(t.live && agent?.live) ? (
           <ul className="said" aria-label="Conversation">
             {chat.map((c, i) => (
               <li key={i} data-who={c.from} data-kind={c.kind}>
@@ -193,7 +195,7 @@ function TaskSlip({ t, onAgain }: { t: AgentTaskView; onAgain: (mode: AgentMode)
           </ul>
         ) : null}
 
-        {live && t.question ? (
+        {live && t.question && !agent?.live ? (
           <form className="ask-card" onSubmit={answer} aria-label="Answer its question">
             <p className="ask-q">
               <IconAsk className="ask-icon" /> {t.question}
@@ -210,7 +212,8 @@ function TaskSlip({ t, onAgain }: { t: AgentTaskView; onAgain: (mode: AgentMode)
           </form>
         ) : null}
 
-        <div className="slip-foot">
+        {/* In Live the conversation above has the text box and the controls. */}
+        {live && agent?.live ? null : <div className="slip-foot">
           {live ? (
             <>
               <form className="steer" onSubmit={send}>
@@ -248,13 +251,13 @@ function TaskSlip({ t, onAgain }: { t: AgentTaskView; onAgain: (mode: AgentMode)
                   <IconCursor /> Do it for real
                 </button>
               ) : null}
-              <button type="button" className={`btn ${t.mode === 'watch' && t.state === 'shown' ? 'btn-quiet' : ''}`} onClick={() => onAgain(t.mode)}>
+              {agent?.live ? null : <button type="button" className={`btn ${t.mode === 'watch' && t.state === 'shown' ? 'btn-quiet' : ''}`} onClick={() => onAgain(t.mode)}>
                 {t.mode === 'ask' ? 'Ask again' : 'Run it again'}
-              </button>
+              </button>}
               <SaveAsRoutine t={t} />
             </div>
           )}
-        </div>
+        </div>}
       </article>
     </div>
   );
@@ -471,11 +474,11 @@ export function Agent() {
       <div className="page-head agent-head">
         <div>
           <h1 className="page-title">What should Pipdo do?</h1>
-          <p className="page-lede">Type or speak. Pause, continue or stop it any time.</p>
+          <p className="page-lede">{agent.live ? 'We’re working together. Say “stop” to stop me, or “end live” when you’re done.' : 'Type or speak. Pause, continue or stop it any time.'}</p>
         </div>
-        {agent.quickKey && <button type="button" className="quick-hint" onClick={() => go('settings')} title="Works in every app. Click to change it.">
+        {agent.quickKey && !agent.live && <button type="button" className="quick-hint" onClick={() => go('settings')} title="Works in every app. Click to change it.">
           {agent.voice?.canListen && agent.voice.how !== 'type' ? <IconMic /> : null}
-          <span>{!agent.voice?.canListen || agent.voice.how === 'type' ? 'From any app' : agent.voice.how === 'hold' ? 'Hold and talk' : 'Press and talk'}</span>
+          <span>{!agent.voice?.canListen || agent.voice.how === 'type' ? 'From any app' : agent.voice.how === 'hold' ? 'Hold and talk' : agent.voice.how === 'live' ? 'Start Live' : 'Press and talk'}</span>
           {agent.shortcut?.split('+').map(key => <kbd key={key}>{key}</kbd>)}
         </button>}
       </div>
@@ -488,18 +491,12 @@ export function Agent() {
           </p>
         </div>
       ) : !brains.length ? (
-        <div className="banner">
-          <IconAlert />
-          <p>
-            <strong>One step left: connect an AI.</strong> Pipdo uses your own Claude or ChatGPT plan to understand the screen. Simple tasks like “open notepad” already work.
-          </p>
-          <button type="button" className="btn btn-sm btn-primary" onClick={() => go('connections')}>
-            Connect an AI
-          </button>
-        </div>
+        <ConnectFirst />
       ) : null}
 
-      <form
+      {agent.live ? <LivePanel live={agent.live} /> : brains.length ? <LiveStart disabled={!agent.available || running || listening || busy} /> : null}
+
+      {agent.live ? null : <form
         className="composer"
         onSubmit={submit}
         aria-label="New task"
@@ -631,9 +628,9 @@ export function Agent() {
             </button>
           </div>
         </div>
-      </form>
+      </form>}
 
-      {list ? (
+      {list && !agent.live ? (
         <details key={list.id} className="last-list" open={list.state === 'running' || task?.list?.id === list.id}>
           <summary>{list.state === 'running' ? 'Running list' : 'Last task list'} · {list.name}</summary>
           <ListSlip
@@ -647,9 +644,9 @@ export function Agent() {
         </details>
       ) : null}
 
-      {task ? <TaskSlip t={task} onAgain={(m) => void (task.routine && m === task.mode ? runRoutine(task.routine.id) : start(task.task, m))} /> : null}
+      {task && (!agent.live || task.live) ? <TaskSlip t={task} onAgain={(m) => void (task.routine && m === task.mode ? runRoutine(task.routine.id) : start(task.task, m))} /> : null}
 
-      {!running && !draft && mode !== 'ask' && (
+      {!agent.live && !running && !draft && mode !== 'ask' && (
         <section className="quick-section" aria-labelledby="quick-title">
           <h2 className="section-title" id="quick-title">{pins.length ? 'Pinned tasks' : 'Quick tasks'}</h2>
           <div className="quick-grid">
@@ -662,16 +659,16 @@ export function Agent() {
         </section>
       )}
 
-      {!draft && <RoutineStrip busy={running || listening} />}
+      {!draft && !agent.live && <RoutineStrip busy={running || listening} />}
 
-      <RecentTasks
+      {agent.live ? null : <RecentTasks
         list={agent.recent.filter((r) => r.id !== task?.id)}
         onPick={(t) => {
           if (listening || running) return;
           if (!draft) pickMode(t.mode);
           fill(t.task);
         }}
-      />
+      />}
     </div>
   );
 }

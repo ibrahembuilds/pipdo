@@ -1,5 +1,5 @@
 ; Pipdo for Windows x64: Setup.exe built from the staged release folder by scripts/windows.mjs.
-;   ISCC /DSourceDir=<staged Pipdo folder> /DOutputDir=output\release /DAppVersion=0.3.0 scripts\installer.iss
+;   ISCC /DSourceDir=<staged Pipdo folder> /DOutputDir=output\release /DAppVersion=0.4.0 scripts\installer.iss
 ; Installs for the current user only (no admin prompt) into %LOCALAPPDATA%\Programs\Pipdo, because
 ; Pipdo keeps its settings, keys and task history in .data next to Pipdo.exe and must be able to write there.
 
@@ -10,7 +10,7 @@
   #define OutputDir "..\output\release"
 #endif
 #ifndef AppVersion
-  #define AppVersion "0.3.0"
+  #define AppVersion "0.4.0"
 #endif
 
 [Setup]
@@ -23,6 +23,12 @@ AppPublisher=Pipdo
 AppPublisherURL=https://pipdo.site/
 AppSupportURL=https://github.com/ibrahembuilds/pipdo/issues
 AppUpdatesURL=https://pipdo.site/#install
+; The maker, name and version Windows and virus scanners show for Setup itself.
+VersionInfoVersion={#AppVersion}.0
+VersionInfoCompany=Pipdo
+VersionInfoProductName=Pipdo
+VersionInfoDescription=Pipdo Setup
+VersionInfoCopyright=Copyright (c) 2026 Pipdo contributors. MIT License.
 DefaultDirName={localappdata}\Programs\Pipdo
 DisableDirPage=yes
 DisableProgramGroupPage=yes
@@ -35,7 +41,9 @@ OutputBaseFilename=Pipdo-Setup-x64
 SetupIconFile={#SourceDir}\apps\desktop\public\pipdo.ico
 UninstallDisplayIcon={app}\Pipdo.exe
 UninstallDisplayName=Pipdo
-LicenseFile={#SourceDir}\LICENSE
+; One page with an Install button, then the last page. The license is in the folder and on that page.
+DisableReadyPage=yes
+WizardSmallImageFile=setup-55.bmp,setup-83.bmp,setup-110.bmp
 Compression=lzma2/max
 SolidCompression=yes
 WizardStyle=modern
@@ -43,15 +51,24 @@ WizardStyle=modern
 CloseApplications=yes
 RestartApplications=no
 
+[Messages]
+WizardSelectTasks=Install Pipdo
+SelectTasksDesc=Free and open source, for your Windows account only.
+SelectTasksLabel2=Press Install. You can remove Pipdo any time in Windows Settings, under Apps.%n%nPipdo uses the MIT License: anyone may use, copy and change it, and it comes without a warranty.
+FinishedHeadingLabel=Pipdo is ready
+FinishedLabel=You find Pipdo in the Start menu.
+FinishedLabelNoIcons=You find Pipdo in the Start menu.
+ClickFinish=Press Finish to close Setup.
+
 [Tasks]
-Name: "desktopicon"; Description: "Create a desktop shortcut"; Flags: unchecked
+Name: "desktopicon"; Description: "Also put Pipdo on the desktop"; Flags: unchecked
 
 [Files]
 Source: "{#SourceDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
-Name: "{autoprograms}\Pipdo"; Filename: "{app}\Pipdo.exe"; Comment: "Say it. Pipdo does it."
-Name: "{autodesktop}\Pipdo"; Filename: "{app}\Pipdo.exe"; Tasks: desktopicon
+Name: "{autoprograms}\Pipdo"; Filename: "{app}\Pipdo.exe"; Comment: "Say it. Pipdo does it."; AppUserModelID: "Pipdo.Desktop"
+Name: "{autodesktop}\Pipdo"; Filename: "{app}\Pipdo.exe"; AppUserModelID: "Pipdo.Desktop"; Tasks: desktopicon
 
 [Registry]
 ; "Open Pipdo when Windows starts" is switched on in Pipdo itself. Setup only takes it away again on uninstall.
@@ -133,6 +150,12 @@ begin
     Exit;
   end;
   ClosePipdo();
+end;
+
+// The only page before installing: its button does what it says.
+procedure CurPageChanged(CurPageID: Integer);
+begin
+  if CurPageID = wpSelectTasks then WizardForm.NextButton.Caption := SetupMessage(msgButtonInstall);
 end;
 
 // Settings, saved keys and task history stay unless you choose to delete them, so a reinstall keeps them.

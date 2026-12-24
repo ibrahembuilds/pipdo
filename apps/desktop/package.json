@@ -1,13 +1,14 @@
 {
   "name": "@copy-my-job/desktop",
   "private": true,
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "The Copy My Job app window (React). Served by services/app-server.",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "typecheck": "tsc -p tsconfig.json"
+    "typecheck": "tsc -p tsconfig.json",
+    "build:try": "vite build --config vite.try.config.ts"
   },
   "devDependencies": {
     "@types/react": "^19.3.4",

@@ -1,7 +1,7 @@
 {
   "name": "@copy-my-job/mcp",
   "private": true,
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Pipdo as an MCP server: Claude Code, Codex and other MCP clients hand computer work to the running Pipdo app.",
   "type": "module",
   "exports": {

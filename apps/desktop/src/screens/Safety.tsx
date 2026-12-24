@@ -152,7 +152,7 @@ export function Safety() {
             <tr>
               <td>You talk to Pipdo</td>
               <td>Nowhere</td>
-              <td>Windows turns your speech into words on this PC, and reads replies aloud. The microphone is on only while you hold the shortcut or see the listening bar. No sound is saved. When the task starts, its words go to your AI like a typed task.</td>
+              <td>Windows turns your speech into words on this PC, and reads replies aloud. The microphone is on only while you hold the shortcut or see the listening bar. In Live it stays on between sentences, with a bar on the screen, until you mute it, end Live, lock the PC or stay quiet for ten minutes. No sound is saved. The words of a task go to your AI like a typed task; in Live that is each sentence it hears.</td>
             </tr>
             <tr>
               <td>Model lists</td>

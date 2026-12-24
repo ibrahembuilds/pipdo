@@ -38,7 +38,7 @@ test('dragging onto the Recycle Bin asks first', async () => {
 test('background: a click on a spot is checked against the control there, and asks when nobody knows what is there', async () => {
   const h = new Desk(win(1, 'mail', 'New message'));
   h.els.set(1, [el(1, 'button', 'Send', { x: 100, y: 100, w: 60, h: 30 })]);
-  h.answers = { postClick: { ok: true, how: 'message' } };
+  h.answers = { postClick: { did: true, how: 'message' } };
   h.allow = false;
   await runAgent({ task: 'x', mode: 'background' }, { helper: h, brain: new ScriptBrain('click 120 110', 'click 900 700', 'done "x"'), ...quick });
   assert.equal(h.asked[0], 'Click “Send”?');

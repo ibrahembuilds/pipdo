@@ -12,7 +12,7 @@ import type { AgentView, UpdateView } from '../src/api-types.ts';
 import { createAppServer } from '../src/server.ts';
 import type { AppServer } from '../src/server.ts';
 import { isNewer, parseLatest } from '../src/updates.ts';
-import { spokenMode, voiceControl, voicePatch } from '../src/voice.ts';
+import { liveEnds, spokenMode, voiceControl, voicePatch } from '../src/voice.ts';
 
 const NOTES: WindowInfo = { hwnd: 5, title: 'Notes', pid: 1, process: 'notepad', exe: '', x: 0, y: 0, w: 900, h: 600, minimized: false, foreground: true };
 const dataDir = mkdtempSync(join(tmpdir(), 'pipdo-voice-'));
@@ -90,7 +90,7 @@ before(async () => {
 after(async () => app.close());
 
 test('every phrase the recognizer listens for does something, with no AI', () => {
-  for (const p of SPOKEN_PHRASES) assert.ok(voiceControl(p) || instantCommands(p) || ['yes', 'no'].includes(p), p);
+  for (const p of SPOKEN_PHRASES) assert.ok(voiceControl(p) || liveEnds(p) || instantCommands(p) || ['yes', 'no'].includes(p), p);
 });
 
 test('words that steer, ask or show are told apart from tasks', () => {

@@ -55,7 +55,7 @@
       } else link.querySelector('.dl-label').textContent = choice.label;
     });
     const note = document.querySelector('[data-download-note]');
-    if (note) note.innerHTML = choice.note;
+    if (note) { note.innerHTML = choice.note; note.hidden = false; }
   }
 
   const again = file => `<a href="${file}" download>Download again</a>`;
@@ -63,11 +63,11 @@
     windows: {
       title: 'Your download is starting',
       steps: [
-        'Open <strong>Pipdo-Setup-x64.exe</strong> from your Downloads folder.',
-        'If Windows says it protected your PC, choose <strong>More info</strong>, then <strong>Run anyway</strong>. This early version isn’t signed yet.',
-        'Press <strong>Install</strong>. In Pipdo, type <strong>Open Calculator</strong> to try it.',
+        'Chrome or Windows may warn you: Pipdo is new and not signed yet. <a href="index.html#safe">Check that you have the real file</a> first. If it isn’t, delete it.',
+        'Open <strong>Pipdo-Setup-x64.exe</strong> and press <strong>Install</strong>.<img src="shot-setup.webp" width="340" height="224" alt="Pipdo Setup with an Install button">',
+        'In Pipdo, type <strong>Open Calculator</strong>. It works without any account.',
       ],
-      foot: `Nothing happening? ${again(WINDOWS)} · <a href="downloads/SHA256SUMS.txt">Check the file</a>`,
+      foot: `Nothing happening? ${again(WINDOWS)}`,
     },
     mac: {
       title: 'The Mac companion is downloading',

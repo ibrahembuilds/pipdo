@@ -7,6 +7,8 @@ import {ensureHelper} from '../services/agent/src/helper.ts';
 if(process.platform !== 'win32' || process.arch !== 'x64' || +process.versions.node.split('.')[0] < 26) throw Error('Run with Windows x64 Node 26+');
 process.chdir(resolve(import.meta.dirname,'..'));
 mkdirSync('output/release',{recursive:true});
+const version=JSON.parse(readFileSync('package.json','utf8')).version;
+if(!readFileSync('native/win/version.cs','utf8').includes('AssemblyFileVersion("'+version+'.0")')) throw Error('native/win/version.cs is not at '+version);
 const stage=mkdtempSync(resolve('output/build-'));
 const root=join(stage,'Pipdo');
 const copy=(src,dest=src)=>cpSync(src,join(root,dest),{recursive:true,filter:p=>!/(?:^|[\\/])(?:\.env.*|\.data|\.git|__pycache__|.*\.log|.*\.lnk)$/.test(p)});
@@ -27,8 +29,8 @@ if(!license.ok) throw Error('Node license unavailable');
 writeFileSync(join(root,'runtime','LICENSE.txt'),await license.text());
 const win=process.env.SystemRoot;
 execFileSync(join(win,'Microsoft.NET/Framework64/v4.0.30319/csc.exe'),[
-  '-nologo','-target:winexe','-optimize+','-define:PORTABLE','-r:System.Windows.Forms.dll',
-  '-win32icon:'+resolve('apps/desktop/public/pipdo.ico'),'-out:'+join(root,'Pipdo.exe'),resolve('native/win/Pipdo.cs')
+  '-nologo','-target:winexe','-optimize+','-define:PORTABLE','-r:System.Windows.Forms.dll','-r:System.Drawing.dll',
+  '-win32icon:'+resolve('apps/desktop/public/pipdo.ico'),'-out:'+join(root,'Pipdo.exe'),resolve('native/win/Pipdo.cs'),resolve('native/win/version.cs')
 ],{windowsHide:true,stdio:'inherit'});
 ensureHelper(root);
 writeFileSync(join(root,'START HERE.txt'),[
@@ -52,8 +54,14 @@ console.log(archive);
 // Setup.exe (per-user install, Start menu, uninstaller) when Inno Setup is installed: winget install JRSoftware.InnoSetup
 const iscc=[process.env.ISCC,join(process.env.LOCALAPPDATA??'','Programs/Inno Setup 6/ISCC.exe'),join(process.env['ProgramFiles(x86)']??'','Inno Setup 6/ISCC.exe'),join(process.env.ProgramFiles??'','Inno Setup 6/ISCC.exe')].find(p=>p&&existsSync(p));
 if(iscc){
-  const version=JSON.parse(readFileSync('package.json','utf8')).version;
-  execFileSync(iscc,['/Q','/DSourceDir='+root,'/DOutputDir='+resolve('output/release'),'/DAppVersion='+version,resolve('scripts/installer.iss')],{windowsHide:true,stdio:'inherit'});
+  // An antivirus scan can hold the new file for a moment, and Setup then fails to build. Trying again is enough.
+  for(let left=3;;left--) try{
+    execFileSync(iscc,['/Q','/DSourceDir='+root,'/DOutputDir='+resolve('output/release'),'/DAppVersion='+version,resolve('scripts/installer.iss')],{windowsHide:true,stdio:'inherit'});
+    break;
+  }catch(e){
+    if(left<=1) throw e;
+    await new Promise(r=>setTimeout(r,3000));
+  }
   console.log(resolve('output/release/Pipdo-Setup-x64.exe'));
 }else console.log('Inno Setup not found, so Pipdo-Setup-x64.exe was skipped. Install it with: winget install JRSoftware.InnoSetup');
 

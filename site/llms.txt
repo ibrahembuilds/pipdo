@@ -1,0 +1,24 @@
+# Pipdo
+
+> Pipdo is a free, open-source (MIT) AI computer use agent for Windows. You talk or type, and it clicks, types and scrolls in your apps. It is an independent alternative to ChatGPT Skydive and works with your Claude or ChatGPT plan, a provider key, or a vision model on your own PC.
+
+- Current version: 0.4.0 (64-bit Windows). A companion for macOS and Linux reads screenshots you choose; it does not click or type.
+- Price: free. Cloud AI providers may charge separately. Simple commands such as "Open Calculator" need no account and no AI.
+- Live: press Start Live once, then talk or type while it works. It answers and acts at the same time.
+- Routines: save a finished task and repeat it without AI, by hand or at a set time.
+- Safety: asks before sending, paying or deleting. Esc twice stops it. Moving the mouse pauses it. No telemetry.
+- Limits: the installer is not code-signed yet, so Windows and browsers may show a warning. Pipdo is not connected to OpenAI and does not include Skydive.
+- Contact: https://github.com/ibrahembuilds/pipdo/issues
+
+## Pages
+
+- [Home, downloads and questions](https://pipdo.site/): what it does, how to install it, how to connect an AI
+- [Is Skydive free?](https://pipdo.site/skydive-alternative.html): Skydive plans and limits, and how Pipdo compares
+- [Is Skydive open source?](https://pipdo.site/open-source-skydive.html): Pipdo, Opensky and Freefall compared
+
+## Project
+
+- [Source code](https://github.com/ibrahembuilds/pipdo)
+- [Setup for Windows](https://pipdo.site/downloads/Pipdo-Setup-x64.exe)
+- [SHA-256 checksums](https://pipdo.site/downloads/SHA256SUMS.txt)
+- [Report an issue](https://github.com/ibrahembuilds/pipdo/issues)

@@ -134,6 +134,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [task, setTask] = useState<AgentTaskView | null>(null);
   const [list, setList] = useState<AgentListView | null>(null);
   /** A list you closed stays closed until another one runs. */
+  const liveOn = useRef(false);
   const closedList = useRef<string | null>(localStorage.getItem('cmj.closedList'));
   const [updates, setUpdatesView] = useState<UpdateView | null>(null);
   const [routines, setRoutines] = useState<RoutinesView | null>(null);
@@ -206,6 +207,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
     localStorage.removeItem('cmj.speak');
     const onEvent = (e: ServerEvent) => {
       if (e.type === 'voice') return voiceHeard(e);
+      if (e.type === 'live') {
+        if (e.live && !liveOn.current) go('agent');
+        liveOn.current = !!e.live;
+        return setAgent((a) => (a ? { ...a, live: e.live } : a));
+      }
       if (e.type === 'updates') return void refreshUpdates();
       if (e.type === 'routines') return void refreshRoutines();
       if (e.type === 'agent') {
@@ -215,7 +221,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
           void refreshAgent();
           const t = e.task;
           // In a list, the list reports at the end instead of a toast per task.
-          if (t.list || (t.mode === 'ask' && t.state === 'done')) return;
+          // In Live the answer is part of the conversation.
+          if (t.live || t.list || (t.mode === 'ask' && t.state === 'done')) return;
           if (t.state === 'done' || t.state === 'shown') toast(t.summary || 'Done.', 'ok');
           else if (t.state === 'asked') toast(t.summary || 'It needs you.', 'needs');
           else if (t.state === 'failed') toast(t.summary || 'It could not finish.', 'error');

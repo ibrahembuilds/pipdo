@@ -1,7 +1,7 @@
 /** How you talk to Pipdo: what the shortcut does, what happens to your words, and what is said back. */
 export interface VoiceSettings {
-  /** hold: keep the shortcut down while you speak (a tap opens the typing panel). press: once to start, again (or a pause) to send. */
-  how: 'hold' | 'press' | 'type';
+  /** hold: keep the shortcut down while you speak (a tap opens the typing panel). press: once to start, again (or a pause) to send. live: starts and ends Live. */
+  how: 'hold' | 'press' | 'live' | 'type';
   /** go: start after a short countdown. check: put the words in the typing panel first. */
   after: 'go' | 'check';
   /** What Windows reads aloud. "all" adds the result of tasks you asked for by voice. */
@@ -13,7 +13,7 @@ export interface VoiceSettings {
 export const VOICE_DEFAULTS: VoiceSettings = { how: 'hold', after: 'go', replies: 'all', works: 'drive' };
 
 const CHOICES: { [K in keyof VoiceSettings]: readonly VoiceSettings[K][] } = {
-  how: ['hold', 'press', 'type'],
+  how: ['hold', 'press', 'live', 'type'],
   after: ['go', 'check'],
   replies: ['all', 'questions', 'off'],
   works: ['drive', 'background'],
@@ -48,6 +48,11 @@ export function voiceControl(text: string): 'stop' | 'pause' | 'continue' | null
   if (/^(pause|wait|hold on|hang on)( (it|that|this|the task|a (second|minute|moment)))?$/.test(t)) return 'pause';
   if (/^(continue|resume|go on|carry on|keep going)( (it|that|the task))?$/.test(t)) return 'continue';
   return null;
+}
+
+/** Words that end Live. "Stop" on its own only stops the task. */
+export function liveEnds(text: string): boolean {
+  return /^((end|stop|close|leave|turn off) (live( mode)?|listening|the microphone)|that s all|thats all|that's all( for (now|today))?)$/.test(plain(text));
 }
 
 /** "What does this mean?" is answered, "show me how" is shown, and everything else is done. */

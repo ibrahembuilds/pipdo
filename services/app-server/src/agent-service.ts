@@ -1,4 +1,3 @@
-import { spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
@@ -25,11 +24,15 @@ import { LIST_MAX, LIST_TASK_MAX } from '../../agent/src/tasklist.ts';
 import type { ModelInfo } from '../../../packages/model-hub/src/models.ts';
 import type { AgentListView, AgentMode, AgentTaskView, AgentView, AppWindowView, BrainChoice, ConnectionsView, ConnectionView, LogoKey, ModelOption, ModelSettings, ServerEvent } from './api-types.ts';
 import { HttpError } from './http-error.ts';
+import { createLive } from './live.ts';
+import type { Live, LiveTask } from './live.ts';
 import { LIST_MAX_AGE_MS, ModelLists } from './model-lists.ts';
 import { createRoutineService } from './routine-service.ts';
 import type { RoutineService } from './routine-service.ts';
 import type { Routine } from './routines.ts';
 import { Startup } from './startup.ts';
+import { createSignIns, openConsole } from './signin.ts';
+import type { SignInWindow } from './signin.ts';
 import { tuckAway } from './tuck.ts';
 import { SPOKEN_NOTE, spokenMode, SURE_ENOUGH, VOICE_DEFAULTS, voiceControl, voicePatch } from './voice.ts';
 import type { VoiceSettings } from './voice.ts';
@@ -60,6 +63,10 @@ export interface AgentServiceOptions {
   listModels?: ConstructorParameters<typeof ModelLists>[1];
   /** Tests set the clock and the waits, and keep Windows' own startup list out of it. */
   routines?: { now?: () => Date; countdownMs?: number; tickMs?: number; startup?: Startup };
+  /** Tests answer for the official sign-in; the app opens the real one. */
+  signIn?: { open?: (tool: string, args: string[], title: string, show?: boolean) => SignInWindow; ready?: (id: string) => Promise<boolean>; tool?: (id: string) => string | null; everyMs?: number; maxMs?: number; doneMs?: number };
+  /** Tests shorten the ten quiet minutes after which Live turns the microphone off. */
+  live?: { quietMs?: number; tickMs?: number };
 }
 
 export interface AgentService {
@@ -89,8 +96,10 @@ export interface AgentService {
   /** Let MCP clients hand tasks to Pipdo (or not). */
   setMcp(on: boolean): void;
   test(id: string): Promise<{ ok: boolean; ms?: number; text?: string; model?: string; error?: string }>;
-  signIn(id: string): { command: string };
+  signIn(id: string, body?: Record<string, unknown>): { command: string };
   routines: RoutineService;
+  /** You and Pipdo working together, talking as it goes. */
+  live: Pick<Live, 'on' | 'start' | 'change' | 'said' | 'end' | 'view'>;
   /** Windows opened Pipdo at sign-in: put its window on the taskbar, out of your way. */
   tuckAway(): Promise<void>;
   close(): void;
@@ -268,7 +277,7 @@ const OFFICIAL: Record<string, { app: string; url: string }> = {
   gemini: { app: 'Google AI Studio', url: 'https://aistudio.google.com/apikey' },
 };
 const official = (pc: ProviderConfig) => OFFICIAL[pc.type] ?? OFFICIAL[logoFor(pc)] ?? null;
-const notInstalled = (pc: ProviderConfig) => `${official(pc)?.app ?? SHORT[logoFor(pc)]} isn’t installed on this PC yet. Install it, sign in once, then press Check again.`;
+const notInstalled = (pc: ProviderConfig) => `${official(pc)?.app ?? SHORT[logoFor(pc)]} isn’t on this PC yet. Get it, and Pipdo notices when it’s there.`;
 
 /** The service's own program, when it needs one. */
 function toolPath(pc: ProviderConfig): string | null {
@@ -282,7 +291,7 @@ export function plainError(pc: ProviderConfig, raw: string): string {
   const name = official(pc)?.app ?? SHORT[logoFor(pc)];
   const m = raw.replace(/^\[[\w-]+\]\s*/, '').trim();
   if (/not found\b.*|not installed/i.test(m) && SIGN_IN[pc.type]) return notInstalled(pc);
-  if (/not logged in|please run \/login|invalid authentication|not signed in/i.test(m)) return `${name} is installed but not signed in. Press Sign in and finish in the window that opens.`;
+  if (/not logged in|please run \/login|invalid authentication|not signed in/i.test(m)) return `${name} is installed but not signed in. Press Sign in and finish in your browser.`;
   if (/^no local server|request failed: fetch failed/i.test(m)) return pc.local ? `${name} isn’t running on this PC. Open it, then press Check again.` : `Could not reach ${name}. Check your internet connection and try again.`;
   if (/^missing [A-Z_]+$|^add your key/i.test(m)) return 'Add your key first.';
   if (/^HTTP 40[13]/.test(m)) return `${name} refused the key. Check that it is complete and still active.`;
@@ -312,10 +321,11 @@ function destination(pc: ProviderConfig): string {
   }
 }
 
-const SIGN_IN: Record<string, { name: string; args: string[] }> = {
+/** asks: it puts its questions in its own window, and can't tell whether you are signed in. */
+const SIGN_IN: Record<string, { name: string; args: string[]; asks?: boolean }> = {
   'claude-code': { name: 'claude', args: ['auth', 'login'] },
   codex: { name: 'codex', args: ['login'] },
-  opencode: { name: 'opencode', args: ['auth', 'login'] },
+  opencode: { name: 'opencode', args: ['auth', 'login'], asks: true },
 };
 
 const str = (v: unknown, name: string, max = 2000): string => {
@@ -343,6 +353,8 @@ export function createAgentService(o: AgentServiceOptions): AgentService {
   let warmBrain: { key: string; brain: Brain } | null = null;
   let recent: AgentTaskView[] = [];
   let connCache: { at: number; view: ConnectionsView } | null = null;
+  /** Counts changes, so an answer that was on its way during one is not kept. */
+  let connChanges = 0;
   /** Health checks are slow (up to 20 s), so a settings change reuses them; "Check again" runs them fresh. */
   const health = new Map<string, { at: number; a: { ok: boolean; detail: string } }>();
   const iconCache = new Map<string, string | null>();
@@ -359,8 +371,9 @@ export function createAgentService(o: AgentServiceOptions): AgentService {
   } catch { /* use defaults */ }
 
   /** Tell the helper how the shortcut listens. It loads the words now, so the first press answers at once. */
-  async function voiceToHelper(h: ScreenHelper): Promise<void> {
-    const r = await h.call<{ listen?: boolean; language?: string }>('voice', { how: voice.how, prepare: voice.how !== 'type', phrases: SPOKEN_PHRASES });
+  async function voiceToHelper(h: ScreenHelper, forLive = false): Promise<void> {
+    // With "live" the shortcut only tells the app it was pressed, like "type".
+    const r = await h.call<{ listen?: boolean; language?: string }>('voice', { how: voice.how === 'live' ? 'type' : voice.how, prepare: forLive || voice.how !== 'type', wait: forLive, phrases: SPOKEN_PHRASES });
     voice.canListen = r.listen === true;
     voice.language = r.language ?? '';
   }
@@ -386,6 +399,7 @@ export function createAgentService(o: AgentServiceOptions): AgentService {
 
   async function listen(body: Record<string, unknown>): Promise<void> {
     const on = body.on === true;
+    if (on && live.on()) throw new HttpError(409, 'Live is already listening.');
     if (on && (running || list?.state === 'running')) throw new HttpError(409, 'Wait for the current task to finish.');
     if (on && listening) throw new HttpError(409, 'Already listening.');
     const h = await helper();
@@ -573,14 +587,37 @@ export function createAgentService(o: AgentServiceOptions): AgentService {
   async function quickEvent(h: ScreenHelper, event: HelperEvent) {
     if (closed) return;
     if (event.event === 'voice') {
-      listening = event.state === 'listening';
-      listeningFrom = event.from;
+      if (event.from === 'live') {
+        // Live does not lock the app the way one sentence does.
+        if (event.state === 'off') live.micClosed(event.problem ?? '');
+        else live.hearing(event.text);
+      } else {
+        listening = event.state === 'listening';
+        listeningFrom = event.from;
+      }
       const { state, from, text, level, problem } = event;
       o.broadcast({ type: 'voice', state, from, text, level, problem: problem || undefined });
       return;
     }
+    if (event.event === 'spoken' && event.live) return live.said(event.text, { spoken: true, sure: event.sure, also: event.also, hwnd: event.hwnd });
+    if (event.event === 'live') {
+      if (event.action === 'end') live.end();
+      else await live.change({ mic: event.action === 'unmute' });
+      return;
+    }
+    // A running task reads what you typed in the box itself.
+    if (event.event === 'note' && !running) return live.said(event.text);
     if (!o.canOpenQuick) return;
     if (event.event === 'countdown') return counting?.(event.go);
+    if (event.event === 'shortcut' && live.on()) {
+      if (voice.how === 'live') live.end();
+      else await h.call('note');
+      return;
+    }
+    if (event.event === 'shortcut' && voice.how === 'live' && !running && list?.state !== 'running') {
+      await live.start({});
+      return;
+    }
     if (event.event === 'spoken') return spokenEvent(h, event);
     if (event.event !== 'shortcut' && event.event !== 'quick') return;
     // While it works, a tap opens the box for telling it something.
@@ -623,6 +660,7 @@ export function createAgentService(o: AgentServiceOptions): AgentService {
         (h as unknown as { on?: (e: string, f: () => void) => void }).on?.('exit', () => {
           quickKey = false;
           // Nothing hears you any more, so no window may keep waiting for words.
+          live.end(true);
           if (listening) o.broadcast({ type: 'voice', state: 'off', from: listeningFrom, text: '', level: 0, problem: 'Listening stopped. Try again.' });
           listening = false;
           helperP = null;
@@ -761,6 +799,7 @@ export function createAgentService(o: AgentServiceOptions): AgentService {
       brains,
       tasksToday: tasksToday(),
       list,
+      live: live.view(),
     };
   }
 
@@ -906,6 +945,7 @@ export function createAgentService(o: AgentServiceOptions): AgentService {
     /** You said it instead of typing it. */
     spoken?: boolean;
     routine?: { r: Routine; scheduled: boolean };
+    live?: LiveTask;
   }
 
   /** The AI for this task: checked against what is connected, allowed and left for today. */
@@ -996,6 +1036,7 @@ export function createAgentService(o: AgentServiceOptions): AgentService {
       via: typeof body.via === 'string' && body.via ? body.via.slice(0, 40) : null,
       hwnd: mode === 'background' ? target : null,
       spoken: x.spoken || undefined,
+      live: !!x.live || undefined,
       routine: x.routine ? { id: x.routine.r.id, name: x.routine.r.name, scheduled: x.routine.scheduled } : undefined,
       repeat: saved ? 'steps' : undefined,
     };
@@ -1007,7 +1048,7 @@ export function createAgentService(o: AgentServiceOptions): AgentService {
 
     let usedBrain = brain;
     const finished = runAgent(
-      { task: instant ? task : x.prompt ?? task, mode, examples, speak, hwnd: mode === 'background' && target !== null ? target : undefined, saved: saved ?? undefined },
+      { task: instant ? task : x.prompt ?? task, mode, examples, speak, hwnd: mode === 'background' && target !== null ? target : undefined, saved: saved ?? undefined, ...(x.live ? { live: true, maxTurns: 60, maxMs: 20 * 60_000 } : {}) },
       {
         helper: h,
         brain: usedBrain,
@@ -1032,6 +1073,7 @@ export function createAgentService(o: AgentServiceOptions): AgentService {
           apply(v, e);
           // Finalization below publishes the result once, including errors.
           if (e.type !== 'end') publish();
+          x.live?.onEvent(e);
         },
         hideApp: async () => {
           await hideApp(h);
@@ -1066,12 +1108,14 @@ export function createAgentService(o: AgentServiceOptions): AgentService {
         running = null;
         usedBrain?.close();
         // You asked out loud, so it answers out loud.
-        if (x.spoken && voice.replies === 'all' && !v.instant && v.summary && !['stopped', 'takeover'].includes(v.state)) void h.call('speak', { text: v.summary.slice(0, 400) }).catch(() => {});
+        if (x.spoken && !x.live && voice.replies === 'all' && !v.instant && v.summary && !['stopped', 'takeover'].includes(v.state)) void h.call('speak', { text: v.summary.slice(0, 400) }).catch(() => {});
         recent.unshift(v);
         recent = recent.slice(0, RECENT_MAX);
         saveRecent();
         connCache = null;
-        if (list?.state !== 'running') setTimeout(() => warm(), 400).unref?.();
+        // In Live the next sentence can come any moment.
+        if (list?.state !== 'running') setTimeout(() => warm(), x.live ? 20 : 400).unref?.();
+        x.live?.ended(v, steering.splice(0));
       });
     return { v, finished };
   }
@@ -1186,10 +1230,11 @@ export function createAgentService(o: AgentServiceOptions): AgentService {
     await r.helper.call(on ? 'hold' : 'resume', { by }).catch(() => {});
   }
 
-  function steer(text: string, spoken = false): void {
+  /** tell: what the AI reads, when that is more than the words shown. */
+  function steer(text: string, spoken = false, tell?: string): void {
     if (!running) throw new HttpError(409, 'Nothing is running.');
     const t = str(text, 'note', 1000);
-    running.steering.push(spoken && !running.view.question ? `${t} (spoken; some words may be misheard)` : t);
+    running.steering.push(tell ?? (spoken && !running.view.question ? `${t} (spoken; some words may be misheard)` : t));
     // While it waits on a question, what you type is the answer; it shows up as one.
     if (!running.view.question) {
       running.view.notes.push(t);
@@ -1198,12 +1243,42 @@ export function createAgentService(o: AgentServiceOptions): AgentService {
     publish();
   }
 
+  // ---- live ----
+
+  const live = createLive({
+    call: async (cmd, args) => (await helper()).call(cmd, args),
+    hear: async () => {
+      await voiceToHelper(await helper(), true);
+      return voice.canListen;
+    },
+    refuse: () => {
+      if (running || list?.state === 'running') return 'Pipdo is working on something. Stop it or wait for it to finish, then start Live.';
+      if (listening) return 'Finish voice input first.';
+      if (o.canOpenQuick && !o.canOpenQuick()) return 'Wait for the current routine to finish.';
+      pickBrain(null);
+      return null;
+    },
+    run: async (task, x) => {
+      // The window you were in, unless that was Pipdo itself or it has closed since.
+      const w = x.hwnd ? (await (await helper()).windows()).find((i) => i.hwnd === x.hwnd) : undefined;
+      return run({ task, mode: x.mode, hwnd: w && !isOurWindow(w) ? w.hwnd : null, speak: x.speak }, { prompt: x.prompt, spoken: x.spoken, live: x.live });
+    },
+    running: () => running?.view ?? null,
+    steer: (shown, tell) => steer(shown, false, tell),
+    stop: () => void stop(),
+    pause: (on) => pause(on, 'voice'),
+    voice,
+    changed: (v) => o.broadcast({ type: 'live', live: v }),
+    quietMs: o.live?.quietMs,
+    tickMs: o.live?.tickMs,
+  });
+
   // ---- routines ----
 
   const routines = createRoutineService({
     file: join(dataDirOf(loadConfig(o.hubConfig).config), 'agent', 'routines.json'),
     startup: o.canOpenQuick ? (o.routines?.startup ?? new Startup(() => [join(o.home, 'Pipdo.exe'), join(o.home, '.data', 'bin', 'Pipdo.exe')].find((f) => existsSync(f)) ?? join(o.home, 'Pipdo.exe'))) : null,
-    busy: () => !!running || list?.state === 'running' || listening || !!counting || !o.canOpenQuick?.(),
+    busy: () => !!running || list?.state === 'running' || listening || live.on() || !!counting || !o.canOpenQuick?.(),
     session: async () => (await helper()).call<{ locked: boolean; idleMs: number }>('session'),
     countdown: async (text, hint, ms) => countdown(await helper(), text, hint, ms),
     start: async (r, scheduled) => {
@@ -1225,7 +1300,10 @@ export function createAgentService(o: AgentServiceOptions): AgentService {
   // ---- connections ----
 
   async function connections(refresh: boolean): Promise<ConnectionsView> {
-    if (!refresh && connCache && Date.now() - connCache.at < 60_000) return connCache.view;
+    // How far a sign-in is changes every few seconds, so it is never taken from the saved answer.
+    const now = (v: ConnectionsView): ConnectionsView => ({ ...v, providers: v.providers.map((p) => ({ ...p, signIn: signIns.view(p.id) })) });
+    if (!refresh && connCache && Date.now() - connCache.at < 60_000) return now(connCache.view);
+    const before = connChanges;
     if (refresh) {
       health.clear();
       connectedCache.clear();
@@ -1265,7 +1343,8 @@ export function createAgentService(o: AgentServiceOptions): AgentService {
           hasKey: saved,
           keyEnv,
           keyFromEnv,
-          installed: SIGN_IN[pc.type] ? toolPath(pc) !== null : true,
+          installed: SIGN_IN[pc.type] ? toolOf(pc) !== null : true,
+          signIn: null,
           getName: get?.app ?? null,
           getUrl: get?.url ?? null,
           canDrive,
@@ -1307,11 +1386,12 @@ export function createAgentService(o: AgentServiceOptions): AgentService {
       mcp: { on: conn.mcpAccess === true, node: process.execPath, script: MCP_SCRIPT },
       checkedAt: new Date().toISOString(),
     };
-    connCache = { at: Date.now(), view };
-    return view;
+    if (before === connChanges) connCache = { at: Date.now(), view };
+    return now(view);
   }
 
   function changed(): void {
+    connChanges++;
     connCache = null;
     connectedCache.clear();
     o.broadcast({ type: 'connections' });
@@ -1426,20 +1506,60 @@ export function createAgentService(o: AgentServiceOptions): AgentService {
     }
   }
 
-  /** Open the service's own sign-in in a console window. The official app handles the account; we never see it. */
-  function signIn(id: string): { command: string } {
+  const providerOf = (id: string) => loadConfig(o.hubConfig).config.providers.find((p) => p.id === id);
+  const toolOf = (pc: ProviderConfig): string | null => (o.signIn?.tool ? o.signIn.tool(pc.id) : toolPath(pc));
+  const signIns = createSignIns({
+    everyMs: o.signIn?.everyMs,
+    maxMs: o.signIn?.maxMs,
+    doneMs: o.signIn?.doneMs,
+    installed: (id) => {
+      const pc = providerOf(id);
+      return !!pc && toolOf(pc) !== null;
+    },
+    ready: async (id) => {
+      if (o.signIn?.ready) return o.signIn.ready(id);
+      const { config } = loadConfig(o.hubConfig);
+      const pc = config.providers.find((p) => p.id === id);
+      return !!pc && (await buildProvider(pc, dataDirOf(config)).available()).ok;
+    },
+    changed: (id) => {
+      health.delete(id);
+      changed();
+    },
+    done: () => {
+      warm();
+      void backToFront().catch(() => {});
+    },
+  });
+
+  /** You were in the browser: bring Pipdo's own window back. */
+  async function backToFront(): Promise<void> {
+    if (running) return;
+    const h = await helper();
+    const w = (await h.windows()).find(isOurWindow);
+    if (w) await h.call('activate', { hwnd: w.hwnd });
+  }
+
+  /** Open the service's own sign-in. The official app handles the account in your browser; we never see it. */
+  function signIn(id: string, body: Record<string, unknown> = {}): { command: string } {
     const { config } = loadConfig(o.hubConfig);
     const pc = config.providers.find((p) => p.id === id);
     if (!pc) throw new HttpError(404, 'No such connection.');
     const how = SIGN_IN[pc.type];
     if (!how) throw new HttpError(400, `${SHORT[logoFor(pc)]} connects with a key, not a sign-in.`);
-    const tool = toolPath(pc);
+    if (body.cancel === true) {
+      signIns.cancel(id);
+      return { command: '' };
+    }
+    const tool = toolOf(pc);
+    if (body.getting === true) {
+      if (!tool) signIns.getting(id);
+      return { command: '' };
+    }
     if (!tool) throw new HttpError(404, notInstalled(pc));
-    // detached gives the console program its own window, where you finish signing in.
-    const child = spawn(tool, how.args, { detached: true, stdio: 'ignore', windowsHide: false });
-    child.on('error', () => {});
-    child.unref();
-    setTimeout(changed, 15_000).unref?.();
+    const wasReady = connCache?.view.providers.find((p) => p.id === id)?.status === 'ready';
+    const title = `Sign in to ${SHORT[logoFor(pc)]}`;
+    signIns.signIn(id, (o.signIn?.open ?? openConsole)(tool, how.args, title, how.asks), { where: how.asks ? 'window' : 'browser', title, untilClosed: wasReady || !!how.asks });
     return { command: `${how.name} ${how.args.join(' ')}` };
   }
 
@@ -1452,6 +1572,8 @@ export function createAgentService(o: AgentServiceOptions): AgentService {
     closed = true;
     if (modelTimer) clearInterval(modelTimer);
     routines.close();
+    live.close();
+    signIns.close();
     listStop = true;
     running?.ctl.abort();
     warmBrain?.brain.close();
@@ -1462,5 +1584,5 @@ export function createAgentService(o: AgentServiceOptions): AgentService {
   }
 
   if (o.canOpenQuick) void helper().catch(() => {});
-  return { view, pin, setShortcut, setVoice, listen, listening: () => listening, warm, apps, run, runList, stop, pause, steer, connections, update, refreshModels, setPaid, setMcp, test, signIn, routines, tuckAway: async () => tuckAway(await helper(), { ours: isOurWindow, closed: () => closed }), close };
+  return { view, pin, setShortcut, setVoice, listen, listening: () => listening, warm, apps, run, runList, stop, pause, steer, connections, update, refreshModels, setPaid, setMcp, test, signIn, routines, live, tuckAway: async () => tuckAway(await helper(), { ours: isOurWindow, closed: () => closed }), close };
 }

@@ -1,8 +1,10 @@
-# Pipdo
+# Pipdo: a free, open-source computer use agent for Windows
 
-A Windows assistant for tasks you can type or say. Released under the [MIT License](LICENSE).
+Talk or type, and Pipdo clicks, types and scrolls in your apps. It is an independent, open-source alternative to ChatGPT Skydive and works with your Claude or ChatGPT plan, a provider key, or a vision model on your own PC. Released under the [MIT License](LICENSE).
 
-[Website](https://pipdo.site/) · [Download Pipdo](https://pipdo.site/#install) · [Report an issue](https://github.com/ibrahembuilds/pipdo/issues)
+[Website](https://pipdo.site/) · [Download Pipdo](https://pipdo.site/#install) · [Is Skydive open source?](https://pipdo.site/open-source-skydive.html) · [Report an issue](https://github.com/ibrahembuilds/pipdo/issues)
+
+![Pipdo in Live: it asks which logo to use while it works](docs/screenshots/live.png)
 
 ## Download
 
@@ -14,10 +16,22 @@ If Pipdo helps you, [star the project on GitHub](https://github.com/ibrahembuild
 
 ## Start here
 
-1. Double-click **Pipdo.exe**. If you installed the optional desktop shortcut, press **Ctrl+Alt+P** to launch or restore it.
-2. On **Home**, click **Speak** or press **Ctrl+M** and say what you want. Your words appear as you speak; pause to finish, **Esc** cancels. Windows transcribes it on this PC. You can also type a task or select a quick task.
-3. Check the text and target window. Choose **Do it** to act, **Show me** to preview or **Ask** to get an answer about what’s on screen. Press **Enter** or click the start button. Move the mouse to pause a running task or press **Esc** twice to stop.
-4. Use **Pin** to keep a task’s text on this PC. Select a pinned task to edit or unpin it. Attachments and window selections are excluded. Up to 12 pins replace the default quick tasks.
+1. Open **Pipdo** from the Start menu, or double-click **Pipdo.exe** in the portable folder.
+2. On **Home**, choose your plan under **Which plan do you have?** and press **Sign in**. The official sign-in of Claude or ChatGPT opens in your browser. Finish there, and Pipdo notices by itself and comes back to the front. No plan? **Connections** also takes a key or a model on your PC. Commands such as “Open Calculator” need no AI.
+3. On **Home**, click **Speak** or press **Ctrl+M** and say what you want. Your words appear as you speak; pause to finish, **Esc** cancels. Windows transcribes it on this PC. You can also type a task or select a quick task.
+4. Check the text and target window. Choose **Do it** to act, **Show me** to preview or **Ask** to get an answer about what’s on screen. Press **Enter** or click the start button. Move the mouse to pause a running task or press **Esc** twice to stop.
+5. Use **Pin** to keep a task’s text on this PC. Select a pinned task to edit or unpin it. Attachments and window selections are excluded. Up to 12 pins replace the default quick tasks.
+
+## Live: talk while it works
+
+Press **Start Live** on Home once, then talk or type. Each sentence starts a task or changes the one that is running, and Pipdo answers while it works. A bar at the bottom of the screen shows what was heard, with **Type**, **Mute** and **End**.
+
+- Say “no, call it Winter offer” in the middle of a task. The new words reach the AI at its next look at the screen, and steps it had planned are dropped.
+- Use your mouse or keyboard at any time. Pipdo waits and goes on 1.6 seconds after you stop.
+- Say “stop” to stop the task and “end live” to finish. Sending, paying and deleting still need a click on **Allow**: a spoken yes is not enough.
+- The microphone closes when you mute it, end Live, lock the PC or say nothing for ten minutes. No AI is asked anything until you say something.
+
+[live.ts](services/app-server/src/live.ts) holds the conversation; the microphone and the bar are in the [helper](native/win/cmj-helper.cs).
 
 ## From another window
 
@@ -27,9 +41,9 @@ On Home, type at least three characters in **Do it** and press **Tab** to comple
 
 **Settings** in the sidebar changes the shortcut, whether you hold or press it, whether spoken tasks start by themselves, where they work, and what Pipdo says out loud. It also tests the microphone and shows when a new version is out. A task that uses an AI can share the task text and screen with the selected provider. Direct commands such as “Open Calculator” run locally in Do it without a screenshot or AI call. Ask uses the selected screen AI and blocks action commands.
 
-For voice input, set a default microphone, enable desktop microphone access and install a supported Windows speech recognizer. The microphone is on only while you hold the shortcut or see the listening bar. The recognizer works in the language of your Windows speech setup and is best with short, clear sentences.
+For voice input, set a default microphone, enable desktop microphone access and install a supported Windows speech recognizer. Outside Live, the microphone is on only while you hold the shortcut or see the listening bar. The recognizer works in the language of your Windows speech setup and is best with short, clear sentences.
 
-The [Windows launcher](native/win/Pipdo.cs) and [helper](native/win/cmj-helper.cs) compile on demand. The helper listens, shows the bar and hears the shortcut; [voice.ts](services/app-server/src/voice.ts) decides what your words mean.
+In a source checkout, the [Windows launcher](native/win/Pipdo.cs) and [helper](native/win/cmj-helper.cs) compile on demand. The released app never compiles anything on your PC. The helper listens, shows the bar and hears the shortcut; [voice.ts](services/app-server/src/voice.ts) decides what your words mean.
 
 See also the [task loop](services/agent/src/agent.ts), [local suggestions](services/agent/src/predict.ts), [Home screen](apps/desktop/src/screens/Agent.tsx) and [Settings](apps/desktop/src/screens/Settings.tsx).
 
@@ -42,7 +56,7 @@ npm run app:build     # once, and after UI changes
 npm run app           # opens Pipdo in its own window; closing the window stops it
 ```
 
-The window is Microsoft Edge in app mode (no tabs or address bar, its own profile), served by a local server on 127.0.0.1. No Rust or installer is needed. Tauri can wrap the same UI later for a tray icon and an installer. The server checks a per-launch key, the Host and Origin headers, and serves a strict Content Security Policy. With the practice workflow it also starts the practice portal (test data; practice sign-in demo / demo).
+**Pipdo.exe** shows its own start window and then the app, with its own entry on the taskbar. The app window is Microsoft Edge in app mode (no tabs or address bar, its own profile), served by a local server on 127.0.0.1. No Rust or installer is needed. Tauri can wrap the same UI later for a tray icon and an installer. The server checks a per-launch key, the Host and Origin headers, and serves a strict Content Security Policy. With the practice workflow it also starts the practice portal (test data; practice sign-in demo / demo).
 
 ![The Home screen with sample tasks](docs/screenshots/agent-desktop.png)
 
@@ -56,7 +70,7 @@ Choose **Open source** in the sidebar to see the tools, fonts, service logos and
 | Routines | **My routines**: tasks you saved, run with one click or at a set time. **Practice report**: the campaign report with fixed, checked steps. Today (rehearse or run for real), Needs you (runs that stopped, with one way to continue), History (every run with its receipt). |
 | Connections | Every AI service with its logo: sign in with your plan (Claude, Codex, OpenCode), paste an API key (OpenRouter, Gemini), or use a model on this laptop (Ollama, LM Studio). Test each one, pick the one that drives the screen, set models, agree to screenshots for free tiers that may train, and switch pay-per-use services on or off. |
 | Safety & privacy | How the agent behaves on your screen, what leaves this laptop, the rules the daily report follows, and a read-only laptop check |
-| Settings | The shortcut and how you talk to Pipdo, a microphone test, opening Pipdo when Windows starts, and new versions |
+| Settings | The shortcut (hold to talk, press to talk, type or start Live) and how you talk to Pipdo, a microphone test, opening Pipdo when Windows starts, and new versions |
 
 ### The screen agent
 

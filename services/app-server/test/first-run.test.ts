@@ -74,17 +74,17 @@ test('Connections names the right app, links to its official page and never show
   const by = Object.fromEntries(v.providers.map((p) => [p.id, p]));
   assert.equal(by.claude?.installed, false);
   assert.equal(by.claude?.getUrl, 'https://claude.com/product/claude-code');
-  assert.match(by.claude?.detail ?? '', /^Claude Code isn’t installed/);
-  assert.match(by['gemma-free']?.detail ?? '', /^OpenCode isn’t installed/, 'Gemma runs through OpenCode');
+  assert.match(by.claude?.detail ?? '', /^Claude Code isn’t on this PC yet/);
+  assert.match(by['gemma-free']?.detail ?? '', /^OpenCode isn’t on this PC yet/, 'Gemma runs through OpenCode');
   assert.equal(by.gemini?.installed, true, 'a key needs no program');
   for (const p of v.providers) assert.doesNotMatch(p.detail, /^\[|fetch failed|not found/);
 
   const signin = await api('/api/connections/opencode-free/signin', {});
   assert.equal(signin.status, 404);
-  assert.match(await errorOf(signin), /^OpenCode isn’t installed/);
+  assert.match(await errorOf(signin), /^OpenCode isn’t on this PC yet/);
   const tried = (await (await api('/api/connections/claude/test', {})).json()) as { ok: boolean; error: string };
   assert.equal(tried.ok, false);
-  assert.match(tried.error, /^Claude Code isn’t installed/);
+  assert.match(tried.error, /^Claude Code isn’t on this PC yet/);
   const after = (await (await api('/api/connections?refresh=1')).json()) as ConnectionsView;
   assert.equal(after.providers.find((p) => p.id === 'claude')?.usageToday.calls, 0, 'a test that never ran is not counted');
 });
@@ -93,7 +93,7 @@ test('raw service errors become plain words', () => {
   const claude: ProviderConfig = { id: 'claude', type: 'claude-code' };
   const ollama: ProviderConfig = { id: 'ollama', type: 'openai-compatible', baseUrl: 'http://127.0.0.1:11434/v1', model: 'gemma3:4b', local: true };
   const router: ProviderConfig = { id: 'openrouter', type: 'openai-compatible', baseUrl: 'https://openrouter.ai/api/v1', apiKeyEnv: 'X', model: 'openrouter/auto' };
-  assert.match(plainError(claude, '[claude] Claude Code not found'), /isn’t installed/);
+  assert.match(plainError(claude, '[claude] Claude Code not found'), /isn’t on this PC yet/);
   assert.match(plainError(claude, 'found Claude Code but not logged in'), /not signed in/);
   assert.match(plainError(ollama, '[ollama] request failed: fetch failed'), /^Ollama isn’t running/);
   assert.match(plainError(router, '[openrouter] request failed: fetch failed'), /internet connection/);

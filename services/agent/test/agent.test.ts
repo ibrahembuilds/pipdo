@@ -332,7 +332,8 @@ class BackgroundHelper extends FakeHelper {
   override async call<T>(cmd: string, args: Record<string, unknown> = {}): Promise<T> {
     if (cmd in this.answers) {
       this.log.push(`${cmd} ${JSON.stringify(args)}`);
-      return this.answers[cmd] as T;
+      // The real helper marks every answer "ok"; whether the control took it is in "did".
+      return { ...this.answers[cmd], ok: true } as T;
     }
     return super.call<T>(cmd, args);
   }
@@ -340,22 +341,22 @@ class BackgroundHelper extends FakeHelper {
 
 test('background: works inside the window through its controls, never the pointer', async () => {
   const h = new BackgroundHelper();
-  h.answers = { act: { ok: true, how: 'invoke' }, focusedIn: { role: 'edit', name: 'Text editor' } };
+  h.answers = { act: { did: true, how: 'invoke' }, focusedIn: { role: 'edit', name: 'Text editor' } };
   const brain = new FakeBrain(['click #1\ntype #2 "hello"', 'done "Saved"']);
   let hidden = false;
   const r = await runAgent({ task: 'fill the form and press Save', mode: 'background' }, { helper: h, brain, onEvent: () => {}, hideApp: async () => void (hidden = true), ...settle });
   assert.equal(r.outcome, 'done', r.summary + '\n' + h.log.join('\n'));
   assert.equal(hidden, false, 'the app stays where it is');
   assert.deepEqual(h.captured, [42, 42], 'it pictures only the target window');
-  assert.ok(h.log.includes('act {"i":1,"action":"click"}'), h.log.join('\n'));
-  assert.ok(h.log.includes('act {"i":2,"action":"set","text":"hello"}'), h.log.join('\n'));
+  assert.ok(h.log.includes('act {"i":1,"action":"click","hwnd":42}'), h.log.join('\n'));
+  assert.ok(h.log.includes('act {"i":2,"action":"set","text":"hello","hwnd":42}'), h.log.join('\n'));
   assert.ok(!h.log.some((l) => /^(click|move|type|arm) /.test(l)), 'no pointer, no keyboard, no mouse hooks');
   assert.match(brain.seen[0]!, /BACKGROUND MODE/);
 });
 
 test('background: a step that needs the mouse ends the task with a clear way on', async () => {
   const h = new BackgroundHelper();
-  h.answers = { act: { ok: false, why: 'this control only answers to the mouse' }, postClick: { ok: false, why: 'this app only takes clicks from the mouse' } };
+  h.answers = { act: { did: false, why: 'this control only answers to the mouse' }, postClick: { did: false, why: 'this app only takes clicks from the mouse' } };
   const brain = new FakeBrain(['click #1', 'click #1', 'done "never"']);
   const r = await runAgent({ task: 'press save', mode: 'background' }, { helper: h, brain, onEvent: () => {}, ...settle });
   assert.equal(r.outcome, 'mouse');

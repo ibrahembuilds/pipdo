@@ -31,15 +31,17 @@ const SCREENS: Record<Route, () => ReactNode> = {
 
 /** One line that always says what the app is doing, in words; the dot is only a second cue. */
 function StateLine() {
-  const { live, active, signIn, overview, task, routines } = useApp();
+  const { live, active, signIn, overview, task, routines, agent } = useApp();
   const hearing = useShortcutListening();
   const needs = (overview?.needsYou.length ?? 0) + (routines?.routines.filter(wantsYou).length ?? 0);
   const due = routines?.routines.find((r) => r.waiting);
   let tone = 'idle';
   let text = 'Ready';
+  const together = agent?.live;
   if (!live) [tone, text] = ['error', 'Reconnecting to the app…'];
   else if (hearing) [tone, text] = ['working', 'Listening to you'];
   else if (task?.state === 'running') [tone, text] = ['working', task.mode === 'ask' ? 'Reading the screen' : task.mode === 'watch' ? 'Showing a task' : task.mode === 'background' ? 'Working in the background' : 'Working on your screen'];
+  else if (together) [tone, text] = ['working', together.mic ? 'Live · listening' : 'Live · microphone off'];
   else if (active) {
     const step = active.steps.find((s) => s.state === 'running');
     [tone, text] = ['working', active.stopping ? 'Stopping…' : `Running · ${step?.label ?? 'starting'}`];

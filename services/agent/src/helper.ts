@@ -80,8 +80,10 @@ export type HelperEvent =
   | { event: 'answer'; text: string; by: string }
   /** Live, about ten times a second while the microphone is open; then "done" (words for the app) or "off". */
   | { event: 'voice'; state: 'listening' | 'done' | 'off'; from: string; text: string; level: number; problem?: string }
-  /** A whole sentence said with the shortcut. sure runs from 0 to 1. */
-  | { event: 'spoken'; text: string; sure: number; hwnd: number }
+  /** A whole sentence: said with the shortcut, or in Live. sure runs from 0 to 1; also: other ways to hear it. */
+  | { event: 'spoken'; text: string; sure: number; hwnd: number; also?: string[]; live?: boolean }
+  /** You pressed a button on the live bar. */
+  | { event: 'live'; action: 'end' | 'mute' | 'unmute' }
   /** The countdown before a spoken task ended: start it, or not. */
   | { event: 'countdown'; go: boolean; by: string };
 
@@ -94,6 +96,8 @@ const GAC = 'C:\\Windows\\Microsoft.NET\\assembly\\GAC_MSIL';
  */
 export function ensureHelper(home: string): string {
   const exe = join(home, '.data', 'bin', 'pipdo-helper.exe');
+  // The downloaded app brings its helper along and never builds a program on your PC.
+  if (existsSync(exe) && existsSync(join(home, 'runtime', 'node.exe'))) return exe;
   if (existsSync(exe) && statSync(exe).mtimeMs >= statSync(HELPER_SOURCE).mtimeMs) return exe;
   const csc = join(FRAMEWORK, 'csc.exe');
   if (!existsSync(csc)) throw new Error('The .NET Framework C# compiler is missing from Windows, so the screen helper cannot be built.');
@@ -104,7 +108,7 @@ export function ensureHelper(home: string): string {
     '-r:System.dll', '-r:System.Core.dll', '-r:System.Drawing.dll', '-r:System.Windows.Forms.dll',
     `-r:${join(FRAMEWORK, 'System.Web.Extensions.dll')}`,
     ref('UIAutomationClient'), ref('UIAutomationTypes'), ref('WindowsBase'), ref('System.Speech'),
-    HELPER_SOURCE,
+    '-define:HELPER', HELPER_SOURCE, join(dirname(HELPER_SOURCE), 'version.cs'),
   ];
   const r = spawnSync(csc, args, { encoding: 'utf8', windowsHide: true, timeout: 120_000 });
   if (r.status !== 0 || !existsSync(exe)) {
@@ -227,8 +231,8 @@ export class Helper extends EventEmitter {
     return this.call('confirm', { text, timeoutMs }, timeoutMs + 5000);
   }
 
-  arm(on: boolean): Promise<unknown> {
-    return this.call('arm', { on });
+  arm(on: boolean, together = false): Promise<unknown> {
+    return this.call('arm', { on, together });
   }
 
   close(): void {

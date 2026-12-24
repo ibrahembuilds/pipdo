@@ -25,7 +25,7 @@ export function useVoice(): VoiceNow | null {
 
 /** Only true or false, for places that do not show the words. */
 export function useShortcutListening(): boolean {
-  return useSyncExternalStore(watch, () => now?.state === 'listening' && now.from !== 'app');
+  return useSyncExternalStore(watch, () => now?.state === 'listening' && now.from !== 'app' && now.from !== 'live');
 }
 
 export type ListenPhase = 'off' | 'starting' | 'on' | 'ending';

@@ -242,7 +242,7 @@ test('background tasks repeat inside their own window', async () => {
   const make = () => {
     const h = new Desk(win(9, 'chrome', 'My work'), win(1, 'form', 'Entry'));
     h.els.set(1, [el(1, 'button', 'Save')]);
-    h.answers = { act: { ok: true, how: 'invoke' } };
+    h.answers = { act: { did: true, how: 'invoke' } };
     return h;
   };
   const r1 = await runAgent({ task: 'press save', mode: 'background', hwnd: 1 }, { helper: make(), brain: new ScriptBrain('click #1', 'done "ok"'), ...quick });
@@ -250,7 +250,7 @@ test('background tasks repeat inside their own window', async () => {
   const h = make();
   const r = await again(h, r1.saved, {}, { mode: 'background' });
   assert.equal(r.outcome, 'done', r.summary);
-  assert.deepEqual(h.did, ['act {"i":1,"action":"click"}']);
+  assert.deepEqual(h.did, ['act {"i":1,"action":"click","hwnd":1}']);
   assert.equal(h.front?.process, 'chrome', 'your window stays in front');
 });
 

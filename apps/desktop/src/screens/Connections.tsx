@@ -3,6 +3,7 @@ import type { FormEvent } from 'react';
 import type { ConnectionsView, ConnectionView, ModelOption } from '../api.ts';
 import { get, post } from '../api.ts';
 import { IconCheck, IconCursor, IconExternal, IconKey, IconRefresh } from '../icons.tsx';
+import { SignInButton, SignInSteps } from '../signin.tsx';
 import { useApp } from '../store.tsx';
 import { Logo } from '../ui.tsx';
 import { McpPanel } from '../mcp.tsx';
@@ -211,7 +212,9 @@ function Card({ c, isAgent, reload }: { c: ConnectionView; isAgent: boolean; rel
             </>
           ) : null}
         </p>
-        {c.enabled && c.status !== 'ready' && !needsKey ? (
+        {c.enabled ? <SignInSteps c={c} /> : null}
+
+        {c.enabled && c.status !== 'ready' && !needsKey && !c.signIn ? (
           <p className="conn-detail row-detail" title={c.detail}>
             {sentence(c.detail)}
           </p>
@@ -263,25 +266,11 @@ function Card({ c, isAgent, reload }: { c: ConnectionView; isAgent: boolean; rel
 
         {c.enabled && !needsKey ? (
           <div className="conn-actions">
-            {missing && c.getUrl ? (
-              <a className="btn btn-sm btn-primary" href={c.getUrl} target="_blank" rel="noopener noreferrer">
-                Get {c.getName} <IconExternal />
-              </a>
-            ) : null}
+            {c.how === 'signin' ? <SignInButton c={c} /> : null}
             {c.how === 'local' && c.status === 'not-ready' && c.getUrl ? (
               <a className="btn btn-sm" href={c.getUrl} target="_blank" rel="noopener noreferrer">
                 Get {c.getName} <IconExternal />
               </a>
-            ) : null}
-            {c.how === 'signin' && !missing ? (
-              <button
-                type="button"
-                className={`btn btn-sm ${c.status === 'not-ready' ? 'btn-primary' : ''}`}
-                onClick={() => void call('signin', `/api/connections/${c.id}/signin`, {}, `A ${c.name} window opened. Finish signing in there, then press Check again.`)}
-                disabled={!!busy}
-              >
-                Sign in
-              </button>
             ) : null}
             {missing ? null : (
               <button type="button" className="btn btn-sm" onClick={() => void test()} disabled={!!busy || c.status === 'blocked'}>

@@ -215,7 +215,7 @@ export function Settings() {
               <p className="talk-now">
                 <IconMic />
                 <span>
-                  {v.how === 'hold' ? <>Hold <Keys value={keys} /> in any app, say what you want, and let go.</> : v.how === 'press' ? <>Press <Keys value={keys} /> in any app and say what you want.</> : <>Press <Keys value={keys} /> in any app to type a task.</>}
+                  {v.how === 'hold' ? <>Hold <Keys value={keys} /> in any app, say what you want, and let go.</> : v.how === 'press' ? <>Press <Keys value={keys} /> in any app and say what you want.</> : v.how === 'live' ? <>Press <Keys value={keys} /> in any app to start Live, then just talk.</> : <>Press <Keys value={keys} /> in any app to type a task.</>}
                 </span>
               </p>
             ) : null}
@@ -233,10 +233,11 @@ export function Settings() {
               options={[
                 { value: 'hold', label: 'Hold to talk', text: 'Speak while you hold it. A quick tap opens the typing panel.' },
                 { value: 'press', label: 'Press to talk', text: 'Press once, speak, then pause or press again to send.' },
+                { value: 'live', label: 'Start Live', text: 'Press once to work together, talking as you go. Press again to end it.' },
                 { value: 'type', label: 'Typing only', text: 'Opens the typing panel. The microphone stays off.' },
               ]}
             />
-            {v.how !== 'type' ? (
+            {v.how === 'hold' || v.how === 'press' ? (
               <>
                 <Choice
                   name="after"
@@ -267,14 +268,14 @@ export function Settings() {
               value={v.replies}
               onPick={pick}
               options={[
-                { value: 'all', label: 'Questions and results', text: 'Results are read only for tasks you asked for by voice.' },
+                { value: 'all', label: 'Questions and results', text: 'Results are read for tasks you asked for by voice, and in Live.' },
                 { value: 'questions', label: 'Questions only', text: 'When it needs an answer from you.' },
                 { value: 'off', label: 'Nothing', text: 'It stays silent and writes on the screen.' },
               ]}
             />
             <TryIt voice={v} />
             <p className="row-sub set-foot">
-              Windows recognises your speech on this PC{v.language ? `, in ${v.language}` : ''}. The microphone is on only while you hold the shortcut or see the listening bar, and no sound is saved or sent. Short, clear sentences work best. While a task runs you can say “pause”, “continue” or “stop”, or tell it what to change.
+              Windows recognises your speech on this PC{v.language ? `, in ${v.language}` : ''}. The microphone is on only while you hold the shortcut or see the listening bar; in Live it stays on until you mute it, end Live or lock the PC. No sound is saved or sent. Short, clear sentences work best. While a task runs you can say “pause”, “continue” or “stop”, or tell it what to change.
             </p>
           </div>
         ) : (

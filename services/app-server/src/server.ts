@@ -60,7 +60,7 @@ export interface AppServerOptions {
   /** Model Hub config file. */
   hubConfig?: string;
   /** Screen agent: tests pass fakes, or false to leave it out. */
-  agent?: false | { startHelper?: () => Promise<ScreenHelper>; makeBrain?: (pc: ProviderConfig, dataDir: string) => Brain; warm?: boolean; listGapMs?: number; listModels?: AgentServiceOptions['listModels']; routines?: AgentServiceOptions['routines'] };
+  agent?: false | Omit<AgentServiceOptions, 'home' | 'hubConfig' | 'broadcast' | 'canOpenQuick'>;
   /** Where to publish the MCP endpoint while MCP access is on. Default: %LOCALAPPDATA%\Pipdo\mcp-endpoint.json. */
   mcpEndpointFile?: string;
 }
@@ -223,7 +223,7 @@ export async function createAppServer(o: AppServerOptions): Promise<AppServer> {
 
   // ---- screen agent and connections ----
   const agent =
-    o.agent === false ? null : createAgentService({ home, canOpenQuick: o.shortcuts ? () => !active && signIn?.state !== 'open' : undefined, hubConfig: o.hubConfig, broadcast, startHelper: o.agent?.startHelper, makeBrain: o.agent?.makeBrain, warm: o.agent?.warm, listGapMs: o.agent?.listGapMs, listModels: o.agent?.listModels, routines: o.agent?.routines });
+    o.agent === false ? null : createAgentService({ ...o.agent, home, canOpenQuick: o.shortcuts ? () => !active && signIn?.state !== 'open' : undefined, hubConfig: o.hubConfig, broadcast });
   const updates = new Updates(join(resolveDataDir(loadConfig(o.hubConfig).config), 'agent', 'updates.json'), () => broadcast({ type: 'updates' }), o.updates?.fetch, o.updates?.version);
   if (o.updates?.auto !== false && o.shortcuts) updates.start();
   if (o.quiet) void agent?.tuckAway().catch(() => {});
@@ -706,6 +706,20 @@ export async function createAppServer(o: AppServerOptions): Promise<AppServer> {
       await needAgent().listen(body);
       return json(res, 200, { ok: true });
     }
+    if (p === '/api/agent/live') {
+      const { live } = needAgent();
+      if (body.on === true) return json(res, 201, await live.start(body));
+      if (body.on === false) live.end();
+      else await live.change(body);
+      return json(res, 200, { ok: true });
+    }
+    if (p === '/api/agent/live/say') {
+      const { live } = needAgent();
+      if (!live.on()) throw new HttpError(409, 'Live is off. Press Start first.');
+      if (typeof body.text !== 'string' || !body.text.trim()) throw new HttpError(400, 'Write something first.');
+      live.said(body.text);
+      return json(res, 200, { ok: true });
+    }
     if (p === '/api/updates') return json(res, 200, await updates.set(body));
     if (agent?.listening() && ['/api/agent/run', '/api/agent/list', '/api/runs'].includes(p)) {
       throw new HttpError(409, 'Finish voice input first.');
@@ -802,7 +816,7 @@ export async function createAppServer(o: AppServerOptions): Promise<AppServer> {
     if (connMatch) {
       const id = connMatch[1] as string;
       if (connMatch[2] === 'test') return json(res, 200, await needAgent().test(id));
-      if (connMatch[2] === 'signin') return json(res, 202, needAgent().signIn(id));
+      if (connMatch[2] === 'signin') return json(res, 202, needAgent().signIn(id, body));
       await needAgent().update(id, body);
       return json(res, 200, { ok: true });
     }

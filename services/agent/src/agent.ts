@@ -2,7 +2,7 @@ import type { Brain, Shot } from './brains.ts';
 import { describe, INPUT_VERBS, LineSplitter, parseLine, type Command, type Target } from './commands.ts';
 import type { Capture, HelperEvent, PointInfo, UiElement, WindowInfo } from './helper.ts';
 import { instantCommands } from './instant.ts';
-import { elementAt, shownElements, turnText, type ShownElement, type StepResult } from './prompt.ts';
+import { elementAt, LIVE_NOTE, shownElements, turnText, type ShownElement, type StepResult } from './prompt.ts';
 import { checkCommand, type Verdict } from './safety.ts';
 import { commandFor, findTarget, needsTarget, rightPlace, SAVED_MAX, sameTitle, sayStep, stepFor, whyNotFound, windowFor, withField, wrongField, type SavedStep, type SavedTask } from './saved.ts';
 
@@ -14,7 +14,8 @@ export interface HelperLike {
   call<T = Record<string, unknown>>(cmd: string, args?: Record<string, unknown>, timeoutMs?: number): Promise<T>;
   pill(state: 'working' | 'done' | 'error' | 'hidden', text?: string, screen?: number): Promise<unknown>;
   confirm(text: string, timeoutMs?: number): Promise<{ allow: boolean; by: string }>;
-  arm(on: boolean): Promise<unknown>;
+  /** together: when you use the mouse or keyboard it waits for you, instead of ending the task. */
+  arm(on: boolean, together?: boolean): Promise<unknown>;
   on(event: 'event', f: (e: HelperEvent) => void): unknown;
   off(event: 'event', f: (e: HelperEvent) => void): unknown;
 }
@@ -65,6 +66,8 @@ export interface AgentRequest {
   hwnd?: number;
   /** Do these saved steps instead of asking an AI. */
   saved?: SavedTask;
+  /** You are talking with it while it works, and may use the mouse too. */
+  live?: boolean;
 }
 
 /** Pause and Continue from the app: the agent finishes the step it is on, then waits. */
@@ -209,7 +212,10 @@ export async function runAgent(req: AgentRequest, deps: AgentDeps): Promise<Agen
       // Pause pressed in the app, or by the AI app that asked for this task: no takeover timer.
       const you = e.by === 'app' || e.by === 'mcp' || e.by === 'voice';
       if (you) held.user = true;
-      else held.mouse = true;
+      else {
+        held.mouse = true;
+        youActed = true;
+      }
       held.since = Date.now();
       held.count++;
       onEvent({ type: 'pause', on: true, by: you ? 'you' : 'mouse' });
@@ -268,6 +274,8 @@ export async function runAgent(req: AgentRequest, deps: AgentDeps): Promise<Agen
   /** The last look, unless something was done since. */
   let lastLook: TurnState | null = null;
   let usedAi = false;
+  /** Live: you used the mouse or keyboard since the last look. */
+  let youActed = false;
 
   onEvent({ type: 'start', task: req.task, mode: req.mode, brain: instant ? null : (brain?.id ?? null), model: instant ? null : (brain?.model ?? null), instant: !!instant, at: new Date().toISOString() });
 
@@ -456,9 +464,17 @@ export async function runAgent(req: AgentRequest, deps: AgentDeps): Promise<Agen
       }
       // The prompt asks for done "Could not: …" when the task cannot be done; that is not a success.
       outcome = /^could not\b/i.test(cmd.text) ? (bg && /needs the mouse/i.test(cmd.text) ? 'mouse' : 'failed') : 'done';
-      summary = cmd.text || 'Done.';
+      summary = cmd.text || (req.live ? '' : 'Done.');
       st.ended = true;
       st.endNote = 'the task ended';
+      return;
+    }
+    // You said something new: the rest of this step was chosen without it, so it looks again first.
+    if (steering.length) {
+      st.ended = true;
+      st.endNote = 'you said something, so it looks again';
+      st.results.push({ line, status: 'skipped', note: st.endNote });
+      step(turn, label, 'skipped', { note: st.endNote });
       return;
     }
     // You paused it: wait, then look again rather than act on an old screenshot.
@@ -493,7 +509,8 @@ export async function runAgent(req: AgentRequest, deps: AgentDeps): Promise<Agen
     try {
       if (cmd.verb === 'wait') {
         keep = await keepStep(cmd, null, null, st);
-        await sleep(cmd.ms, signal);
+        const until = Date.now() + cmd.ms;
+        while (!steering.length && Date.now() < until) await sleep(Math.min(200, Math.max(1, until - Date.now())), signal);
         return finish('done');
       }
       // Something else came to the front since the screenshot: look again before touching anything.
@@ -539,6 +556,8 @@ export async function runAgent(req: AgentRequest, deps: AgentDeps): Promise<Agen
         const a = await helper.confirm(g.verdict.reason, 20_000);
         onEvent({ type: 'confirmed', allow: a.allow, by: a.by });
         if (signal.aborted) return;
+        // You said something else instead of deciding: it looks again with that in mind, and may ask once more.
+        if (!a.allow && a.by === 'changed') return finish('skipped', 'you said something, so it looks again', true);
         if (!a.allow) {
           const reason = a.by === 'timeout' ? 'no answer within 20 s' : 'you said no';
           declined.set(request, reason);
@@ -619,7 +638,8 @@ export async function runAgent(req: AgentRequest, deps: AgentDeps): Promise<Agen
 
   /** One step inside the target window: its controls' own actions, or messages; never the pointer. */
   const runBackground = async (cmd: Command, at: { x: number; y: number } | null, st: TurnState, finish: (status: StepStatus, n?: string, endTurn?: boolean) => void): Promise<void> => {
-    type Did = { ok: boolean; how?: string; why?: string };
+    /** did: the control took it. (`ok` only says that the helper answered.) */
+    type Did = { did: boolean; how?: string; why?: string };
     const hwnd = st.hwnd;
     const needsMouse = (why: string) => {
       mouseNeeds++;
@@ -639,25 +659,27 @@ export async function runAgent(req: AgentRequest, deps: AgentDeps): Promise<Agen
       case 'double':
       case 'right': {
         const i = el(cmd.target);
-        let r: Did = { ok: false, why: 'no control there' };
-        if (i !== null && cmd.verb !== 'right') r = await helper.call<Did>('act', { i, action: cmd.verb }, 6000);
-        if (!r.ok && at) r = await helper.call<Did>('postClick', { hwnd, ...at, button: cmd.verb === 'right' ? 'right' : 'left', count: cmd.verb === 'double' ? 2 : 1 });
-        if (!r.ok) return needsMouse(r.why ?? 'this control');
+        let r: Did = { did: false, why: 'no control there' };
+        if (i !== null && cmd.verb !== 'right') r = await helper.call<Did>('act', { i, action: cmd.verb, hwnd }, 6000);
+        if (!r.did && at) r = await helper.call<Did>('postClick', { hwnd, ...at, button: cmd.verb === 'right' ? 'right' : 'left', count: cmd.verb === 'double' ? 2 : 1 });
+        // A browser ignores clicks sent to it, but its fields can still be filled in.
+        if (!r.did && i !== null && cmd.verb !== 'right') r = await helper.call<Did>('act', { i, action: 'field', hwnd }, 6000);
+        if (!r.did) return needsMouse(r.why ?? 'this control');
         await pause();
         return finish('done', undefined, r.how === 'message');
       }
       case 'type': {
         const i = el(cmd.target);
-        let r: Did = { ok: false };
-        if (i !== null) r = await helper.call<Did>('act', { i, action: 'set', text: cmd.text }, 6000);
-        if (!r.ok && (i === null || st.elements.get(i)?.focus)) r = await helper.call<Did>('postText', { hwnd, text: cmd.text }, 60_000);
-        if (!r.ok) return needsMouse(r.why ?? 'this field');
+        let r: Did = { did: false };
+        if (i !== null) r = await helper.call<Did>('act', { i, action: 'set', text: cmd.text, hwnd }, 6000);
+        if (!r.did && (i === null || st.elements.get(i)?.focus)) r = await helper.call<Did>('postText', { hwnd, text: cmd.text }, 60_000);
+        if (!r.did) return needsMouse(r.why ?? 'this field');
         await pause();
         return finish('done');
       }
       case 'key': {
         const r = await helper.call<Did>('postKeys', { hwnd, keys: cmd.keys });
-        if (!r.ok) return needsMouse(r.why ?? 'that key');
+        if (!r.did) return needsMouse(r.why ?? 'that key');
         await pause();
         return finish('done', undefined, true);
       }
@@ -665,8 +687,8 @@ export async function runAgent(req: AgentRequest, deps: AgentDeps): Promise<Agen
         const dy = cmd.dir === 'down' ? cmd.amount : cmd.dir === 'up' ? -cmd.amount : 0;
         const dx = cmd.dir === 'right' ? cmd.amount : cmd.dir === 'left' ? -cmd.amount : 0;
         const i = el(cmd.target);
-        const r = i !== null ? await helper.call<Did>('act', { i, action: 'scroll', dy, dx }, 6000) : await helper.call<Did>('scrollWindow', { hwnd, dy, dx }, 6000);
-        if (!r.ok) return needsMouse(r.why ?? 'scrolling here');
+        const r = i !== null ? await helper.call<Did>('act', { i, action: 'scroll', dy, dx, hwnd }, 6000) : await helper.call<Did>('scrollWindow', { hwnd, dy, dx }, 6000);
+        if (!r.did) return needsMouse(r.why ?? 'scrolling here');
         await pause();
         return finish('done');
       }
@@ -815,7 +837,7 @@ export async function runAgent(req: AgentRequest, deps: AgentDeps): Promise<Agen
   try {
     // Background work leaves the app, the pointer and your mouse alone: no hiding, no pause on mouse moves.
     if (deps.hideApp && !bg) await deps.hideApp();
-    if (drive && !bg) await helper.arm(true);
+    if (drive && !bg) await helper.arm(true, !!req.live);
     if (launchOnly) {
       const label = describe(launchOnly);
       const verdict = checkCommand(launchOnly);
@@ -902,7 +924,17 @@ export async function runAgent(req: AgentRequest, deps: AgentDeps): Promise<Agen
           cannotRepeat ??= 'you told it something on the way';
           history.push('User instruction: ' + steer.join(' / '));
           note = `${note ? `${note}\n` : ''}The user says: ${steer.join(' / ')}. Follow this from now on.`;
-          onEvent({ type: 'say', text: `Got it: ${steer.join(' / ')}` });
+          // In Live it answers in its own words.
+          if (!req.live) onEvent({ type: 'say', text: `Got it: ${steer.join(' / ')}` });
+        }
+        if (req.live && youActed) {
+          youActed = false;
+          note = `${note ? `${note}\n` : ''}The user just used the mouse or keyboard themselves. See what changed and go on from there.`;
+        }
+        if (req.live && drive && !bg && turn > 1 && deps.ownWindow && deps.hideApp) {
+          // You opened the app to read or type something. Out of the way again before the next look.
+          const f = (await helper.call<{ window: WindowInfo | null }>('foreground')).window;
+          if (f && deps.ownWindow(f)) await deps.hideApp();
         }
         const st = await newTurnState(turns);
         const context = turnText({
@@ -926,11 +958,12 @@ export async function runAgent(req: AgentRequest, deps: AgentDeps): Promise<Agen
           examples: exampleInfo,
           grid: ai.grid,
         });
-        const text = readOnly
+        const liveNote = req.live ? (turn === 1 || !ai.stateful ? `${LIVE_NOTE}\n\n` : 'LIVE MODE.\n') : '';
+        const text = liveNote + (readOnly
           ? 'ASK MODE. Read the visible screen and answer the question. No actions. Use done "your answer" with the full answer. Only use ask for an essential missing detail.\n' + context
           : bg
             ? 'BACKGROUND MODE. You work inside this one window while the user keeps using the computer; the screenshot shows only this window. Act on #N elements wherever you can. You cannot move the pointer or drag, and Ctrl or Alt shortcuts do not work. When the task needs the mouse, reply done "Could not: needs the mouse".\n' + context
-            : context;
+            : context);
         note = undefined;
         const shot: Shot = { mime: 'image/jpeg', data: st.cap.image, w: st.cap.w, h: st.cap.h };
         onEvent({ type: 'thinking', turn: turns });
@@ -1026,7 +1059,7 @@ export async function runAgent(req: AgentRequest, deps: AgentDeps): Promise<Agen
     const ok = outcome === 'done' || outcome === 'shown';
     await helper.pill(ok ? 'done' : outcome === 'asked' ? 'working' : 'error', ok ? summary.slice(0, 90) || 'Done' : outcome === 'asked' ? summary.slice(0, 90) : summary.slice(0, 90), screen).catch(() => {});
     if (outcome === 'asked') setTimeout(() => void helper.pill('hidden').catch(() => {}), 8000).unref?.();
-    if ((readOnly || outcome === 'failed' || outcome === 'asked' || outcome === 'mouse') && deps.showApp && !bg) await deps.showApp().catch(() => {});
+    if ((readOnly || outcome === 'failed' || outcome === 'asked' || outcome === 'mouse') && deps.showApp && !bg && !req.live) await deps.showApp().catch(() => {});
   }
   const ms = Date.now() - started;
   if (usedAi) deps.onUsage?.({ ok: outcome !== 'failed', ms, turns, inputTokens: tokensIn, outputTokens: tokensOut });

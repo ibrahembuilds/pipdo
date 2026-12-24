@@ -63,7 +63,7 @@ export function searchUrl(text: string): string | null {
 
 /** Phrases the speech recognizer matches whole, so they are heard right. The first few steer a running task. */
 export const SPOKEN_PHRASES = [
-  'stop', 'cancel', 'never mind', 'pause', 'wait', 'hold on', 'continue', 'resume', 'keep going', 'yes', 'no',
+  'stop', 'cancel', 'never mind', 'pause', 'wait', 'hold on', 'continue', 'resume', 'keep going', 'yes', 'no', 'end live', 'stop listening',
   'go back', 'go forward', 'new tab', 'close tab', 'next tab', 'previous tab', 'reopen tab', 'refresh the page',
   'copy that', 'paste that', 'cut that', 'undo that', 'undo', 'redo', 'save the file', 'select all', 'find on page', 'zoom in', 'zoom out',
   'switch window', 'show the desktop', 'minimize the window', 'maximize the window', 'take a screenshot', 'lock the screen',

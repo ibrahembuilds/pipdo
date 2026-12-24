@@ -216,6 +216,16 @@ export const IconMic = (p: SVGProps<SVGSVGElement>) => (
     <path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3" />
   </Icon>
 );
+export const IconMicOff = (p: SVGProps<SVGSVGElement>) => (
+  <Icon {...p}>
+    <path d="M9 9v3a3 3 0 0 0 5.1 2.1M15 10V5a3 3 0 0 0-5.9-.8M5 10v2a7 7 0 0 0 11.3 5.5M19 12v-2M12 19v3M3 3l18 18" />
+  </Icon>
+);
+export const IconSpeaker = (p: SVGProps<SVGSVGElement>) => (
+  <Icon {...p}>
+    <path d="M11 5 6.5 9H3v6h3.5L11 19zM15.5 9a4 4 0 0 1 0 6M18.5 6a8.5 8.5 0 0 1 0 12" />
+  </Icon>
+);
 export const IconPin = (p: SVGProps<SVGSVGElement>) => (
   <Icon {...p}>
     <path d="m15 3 6 6-2.5.5-4 5L14 19l-9-9 4.5-.5 5-4zM9.5 14.5 3 21" />

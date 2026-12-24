@@ -50,6 +50,7 @@ namespace CopyMyJob
         internal static Tag tag;
         internal static TalkBox talk;
         internal static VoiceBar bar;
+        internal static LiveBar live;
         // Set only by the tests: a folder with say.wav to hear, where the bars are drawn to files instead of the screen.
         internal static readonly string TestDir = Environment.GetEnvironmentVariable("PIPDO_HELPER_TEST");
         // True while the answer box is open: your typing and clicks there are not a takeover.
@@ -89,7 +90,8 @@ namespace CopyMyJob
             tag = new Tag();
             talk = new TalkBox();
             bar = new VoiceBar();
-            IntPtr h1 = pill.Handle, h2 = ring.Handle, h3 = tag.Handle, h4 = talk.Handle, h5 = bar.Handle; // create the windows on this (UI) thread
+            live = new LiveBar();
+            IntPtr h1 = pill.Handle, h2 = ring.Handle, h3 = tag.Handle, h4 = talk.Handle, h5 = bar.Handle, h6 = live.Handle; // create the windows on this (UI) thread
             Ear.Init();
 
             var reader = new Thread(ReadLoop);
@@ -127,7 +129,7 @@ namespace CopyMyJob
                 }
             }
             // stdin closed: the app is gone, so is the agent.
-            try { OnUi(() => { Hooks.Arm(false); Application.ExitThread(); }); } catch { }
+            try { OnUi(() => { Hooks.Arm(false, false); Application.ExitThread(); }); } catch { }
             Thread.Sleep(200);
             Environment.Exit(0);
         }
@@ -193,7 +195,29 @@ namespace CopyMyJob
                     OnUi(() => Hooks.Resume(Str(a, "by", "app")));
                     return null;
                 case "speak":
-                    OnUi(() => Voice.Say(Str(a, "text", "")));
+                    // Live: one reply after another, and never over you.
+                    OnUi(() => { if (!Bool(a, "queue", false)) Voice.Say(Str(a, "text", "")); else if (!Ear.Talking) Voice.Say(Str(a, "text", ""), true); });
+                    return null;
+                case "live":
+                    // The live bar, and the microphone that stays open between sentences until you mute or end it.
+                    bool hears = false;
+                    OnUi(() =>
+                    {
+                        if (!Bool(a, "on", true)) { if (Ear.Live) Ear.Drop("app", null); live.Off(); Voice.Hush(); return; }
+                        bool mic = Bool(a, "mic", true);
+                        if (!mic && Ear.Live) Ear.Drop("app", null);
+                        hears = mic && (Ear.Live || Ear.Start("live", 0, null));
+                        live.Open(hears);
+                    });
+                    return D("mic", hears);
+                case "liveText":
+                    OnUi(() => live.Say(Str(a, "text", ""), Str(a, "sub", "")));
+                    return null;
+                case "hush":
+                    OnUi(() => Voice.Hush());
+                    return null;
+                case "cancelAsk":
+                    OnUi(() => pill.CancelAsk(Str(a, "by", "app")));
                     return null;
                 case "voice":
                     // How the shortcut listens, and the short phrases it should know. Opens no microphone.
@@ -206,6 +230,8 @@ namespace CopyMyJob
                         var load = new Thread(() => { string[] names; try { names = Opener.SpokenNames(); } catch { names = new string[0]; } Ear.Prepare(say, names); });
                         load.IsBackground = true;
                         load.Start();
+                        // Live opens the microphone next, and that has to come after the words are loaded.
+                        if (Bool(a, "wait", false)) load.Join(6000);
                     }
                     return D("listen", Voice.CanListen, "language", Voice.Language);
                 case "listen":
@@ -230,6 +256,11 @@ namespace CopyMyJob
                     if (TestDir == null) throw new ArgumentException("unknown command: press");
                     OnUi(() => { Ear.TestHoldMs = Int(a, "ms", 1000); talk.Shortcut(); });
                     return null;
+                case "touch":
+                    // Tests only: as if you had moved the mouse. Real input is never marked as made by a program, so nothing else can play it.
+                    if (TestDir == null) throw new ArgumentException("unknown command: touch");
+                    OnUi(() => Hooks.Touched("mouse"));
+                    return null;
                 case "note":
                     OnUi(() => { if (!talk.IsOpen) talk.Open("note", "", false, 0); });
                     return null;
@@ -246,7 +277,7 @@ namespace CopyMyJob
                     OnUi(() => Hooks.Hold(Str(a, "by", "app")));
                     return null;
                 case "arm":
-                    OnUi(() => Hooks.Arm(Bool(a, "on", true)));
+                    OnUi(() => Hooks.Arm(Bool(a, "on", true), Bool(a, "together", false)));
                     return null;
                 default: throw new ArgumentException("unknown command: " + cmd);
             }
@@ -533,12 +564,12 @@ namespace CopyMyJob
         // Keep the status bar out from under the point the agent is about to use.
         static void AvoidOverlay(int x, int y)
         {
-            OnUi(() => pill.Avoid(x, y));
+            OnUi(() => { pill.Avoid(x, y); live.Avoid(x, y); });
         }
 
         internal static bool OverOverlay(int x, int y)
         {
-            return pill.ScreenRect.Contains(x, y) || talk.ScreenRect.Contains(x, y) || bar.ScreenRect.Contains(x, y);
+            return pill.ScreenRect.Contains(x, y) || talk.ScreenRect.Contains(x, y) || bar.ScreenRect.Contains(x, y) || live.ScreenRect.Contains(x, y);
         }
 
         // A label by the point the pointer is heading to, saying what it will do there.
@@ -583,7 +614,7 @@ namespace CopyMyJob
         }
 
         internal static int Int(Dictionary<string, object> a, string k) { return Convert.ToInt32(Need(a, k), CultureInfo.InvariantCulture); }
-        static long Long(Dictionary<string, object> a, string k) { return Convert.ToInt64(Need(a, k), CultureInfo.InvariantCulture); }
+        internal static long Long(Dictionary<string, object> a, string k) { return Convert.ToInt64(Need(a, k), CultureInfo.InvariantCulture); }
 
         internal static int Int(Dictionary<string, object> a, string k, int def)
         {
@@ -878,47 +909,98 @@ namespace CopyMyJob
             var el = Get(Program.Int(a, "i"));
             string action = Program.Str(a, "action", "click"), text = Program.Str(a, "text", "");
             int dy = Program.Int(a, "dy", 0), dx = Program.Int(a, "dx", 0);
+            IntPtr into = new IntPtr(Program.Long(a, "hwnd"));
+            if (action != "scroll") ForgetField();
             IntPtr front = Native.GetForegroundWindow();
             var res = WithTimeout(() =>
             {
-                try { return ActOn(el, action, text, dy, dx); }
-                catch (ElementNotAvailableException) { return Program.D("ok", false, "why", "the control is gone"); }
-                catch (InvalidOperationException e) { return Program.D("ok", false, "why", Clean(e.Message, 120)); }
+                try { return ActOn(el, action, text, dy, dx, into); }
+                catch (ElementNotAvailableException) { return Program.D("did", false, "why", "the control is gone"); }
+                catch (InvalidOperationException e) { return Program.D("did", false, "why", Clean(e.Message, 120)); }
             }, 4000);
             Background.KeepFront(front);
-            return res ?? Program.D("ok", false, "why", "the app did not answer in time");
+            return res ?? Program.D("did", false, "why", "the app did not answer in time");
         }
 
-        static Dictionary<string, object> ActOn(AutomationElement el, string action, string text, int dy, int dx)
+        static Dictionary<string, object> ActOn(AutomationElement el, string action, string text, int dy, int dx, IntPtr into)
         {
             object p;
-            if (!el.Current.IsEnabled) return Program.D("ok", false, "why", "the control is disabled");
+            if (!el.Current.IsEnabled) return Program.D("did", false, "why", "the control is disabled");
             if (action == "click" || action == "double")
             {
-                if (el.TryGetCurrentPattern(InvokePattern.Pattern, out p)) { ((InvokePattern)p).Invoke(); return Program.D("ok", true, "how", "invoke"); }
-                if (el.TryGetCurrentPattern(TogglePattern.Pattern, out p)) { ((TogglePattern)p).Toggle(); return Program.D("ok", true, "how", "toggle"); }
-                if (el.TryGetCurrentPattern(SelectionItemPattern.Pattern, out p)) { ((SelectionItemPattern)p).Select(); return Program.D("ok", true, "how", "select"); }
+                if (el.TryGetCurrentPattern(InvokePattern.Pattern, out p)) { ((InvokePattern)p).Invoke(); return Program.D("did", true, "how", "invoke"); }
+                if (el.TryGetCurrentPattern(TogglePattern.Pattern, out p)) { ((TogglePattern)p).Toggle(); return Program.D("did", true, "how", "toggle"); }
+                if (el.TryGetCurrentPattern(SelectionItemPattern.Pattern, out p)) { ((SelectionItemPattern)p).Select(); return Program.D("did", true, "how", "select"); }
                 if (el.TryGetCurrentPattern(ExpandCollapsePattern.Pattern, out p))
                 {
                     var ec = (ExpandCollapsePattern)p;
                     if (ec.Current.ExpandCollapseState == ExpandCollapseState.Collapsed) ec.Expand(); else ec.Collapse();
-                    return Program.D("ok", true, "how", "expand");
+                    return Program.D("did", true, "how", "expand");
                 }
-                return Program.D("ok", false, "why", "this control only answers to the mouse");
+                return Program.D("did", false, "why", "this control only answers to the mouse");
             }
-            if (action == "set")
+            if (action == "field")
             {
-                if (el.TryGetCurrentPattern(ValuePattern.Pattern, out p))
+                // A click into a field of an app that ignores messages: remember it, so the words that follow go there.
+                if (el.TryGetCurrentPattern(ValuePattern.Pattern, out p) && !((ValuePattern)p).Current.IsReadOnly && Role(el.Current.ControlType) == "edit")
                 {
-                    var vp = (ValuePattern)p;
-                    if (vp.Current.IsReadOnly) return Program.D("ok", false, "why", "the field is read-only");
-                    vp.SetValue(text);
-                    return Program.D("ok", true, "how", "value");
+                    field = el; fieldIn = into; fieldAll = false;
+                    return Program.D("did", true, "how", "field");
                 }
-                return Program.D("ok", false, "why", "this field only takes typing while it is in front");
+                return Program.D("did", false, "why", "this control only answers to the mouse");
             }
+            if (action == "set") return SetText(el, text);
             if (action == "scroll") return Scroll(el, dy, dx);
-            return Program.D("ok", false, "why", action + " needs the mouse");
+            return Program.D("did", false, "why", action + " needs the mouse");
+        }
+
+        // The field the last background click went into, for apps that ignore typed messages (browsers).
+        static AutomationElement field;
+        static IntPtr fieldIn;
+        static bool fieldAll;
+
+        internal static bool HasField(IntPtr h) { return field != null && fieldIn == h; }
+        internal static void ForgetField() { field = null; fieldAll = false; }
+        internal static void SelectField() { fieldAll = true; }
+
+        internal static Dictionary<string, object> TypeInField(string text)
+        {
+            var el = field;
+            bool all = fieldAll;
+            IntPtr front = Native.GetForegroundWindow();
+            var res = WithTimeout(() =>
+            {
+                try
+                {
+                    object p;
+                    string had = !all && el.TryGetCurrentPattern(ValuePattern.Pattern, out p) ? ((ValuePattern)p).Current.Value : "";
+                    return SetText(el, had + text);
+                }
+                catch (ElementNotAvailableException) { return Program.D("did", false, "why", "the field is gone"); }
+                catch (InvalidOperationException e) { return Program.D("did", false, "why", Clean(e.Message, 120)); }
+            }, 4000);
+            fieldAll = false;
+            Background.KeepFront(front);
+            return res ?? Program.D("did", false, "why", "the app did not answer in time");
+        }
+
+        // Put text in a field, then look whether it is really there: some fields accept the call and ignore it.
+        static Dictionary<string, object> SetText(AutomationElement el, string text)
+        {
+            object p;
+            if (!el.TryGetCurrentPattern(ValuePattern.Pattern, out p)) return Program.D("did", false, "why", "this field only takes typing while it is in front");
+            var vp = (ValuePattern)p;
+            if (vp.Current.IsReadOnly) return Program.D("did", false, "why", "the field is read-only");
+            string before = vp.Current.Value ?? "";
+            bool secret = el.Current.IsPassword;
+            vp.SetValue(text);
+            if (secret || before == text) return Program.D("did", true, "how", "value");
+            for (int k = 0; k < 16; k++)
+            {
+                if ((vp.Current.Value ?? "") != before) return Program.D("did", true, "how", "value");
+                Thread.Sleep(50);
+            }
+            return Program.D("did", false, "why", "this field only takes typing while it is in front");
         }
 
         // Scroll the control or the nearest parent that scrolls. One step of yours is three lines.
@@ -937,11 +1019,11 @@ namespace CopyMyJob
                         for (int j = 0; j < n; j++) sp.ScrollVertical(dy > 0 ? ScrollAmount.SmallIncrement : ScrollAmount.SmallDecrement);
                     if (m > 0 && sp.Current.HorizontallyScrollable)
                         for (int j = 0; j < m; j++) sp.ScrollHorizontal(dx > 0 ? ScrollAmount.SmallIncrement : ScrollAmount.SmallDecrement);
-                    if ((n > 0 && sp.Current.VerticallyScrollable) || (m > 0 && sp.Current.HorizontallyScrollable)) return Program.D("ok", true, "how", "scroll");
+                    if ((n > 0 && sp.Current.VerticallyScrollable) || (m > 0 && sp.Current.HorizontallyScrollable)) return Program.D("did", true, "how", "scroll");
                 }
                 try { cur = walker.GetParent(cur); } catch { break; }
             }
-            return Program.D("ok", false, "why", "nothing here scrolls without the mouse");
+            return Program.D("did", false, "why", "nothing here scrolls without the mouse");
         }
 
         public static Dictionary<string, object> ScrollWindow(IntPtr h, int dy, int dx)
@@ -957,16 +1039,17 @@ namespace CopyMyJob
             {
                 var root = AutomationElement.FromHandle(h);
                 var found = root.FindFirst(TreeScope.Descendants, new PropertyCondition(AutomationElement.IsScrollPatternAvailableProperty, true));
-                return found == null ? Program.D("ok", false, "why", "nothing in this window scrolls without the mouse") : Scroll(found, dy, dx);
+                return found == null ? Program.D("did", false, "why", "nothing in this window scrolls without the mouse") : Scroll(found, dy, dx);
             }, 4000);
-            return res ?? Program.D("ok", false, "why", "the app did not answer in time");
+            return res ?? Program.D("did", false, "why", "the app did not answer in time");
         }
 
         // The control that has the keyboard inside one window, even when that window is behind others.
         public static Dictionary<string, object> FocusedIn(IntPtr h)
         {
             IntPtr f = Background.FocusOf(h);
-            var res = WithTimeout(() => WithFilled(AutomationElement.FromHandle(f)), 800);
+            var into = HasField(h) ? field : null;
+            var res = WithTimeout(() => WithFilled(into ?? AutomationElement.FromHandle(f)), 800);
             return res ?? Program.D("unknown", true);
         }
 
@@ -1101,7 +1184,7 @@ namespace CopyMyJob
                 if (child == IntPtr.Zero || child == target) break;
                 target = child;
             }
-            if (IgnoresMessages(target)) return Program.D("ok", false, "why", "this app only takes clicks from the mouse");
+            if (IgnoresMessages(target)) return Program.D("did", false, "why", "this app only takes clicks from the mouse");
             var c = pt;
             Native.ScreenToClient(target, ref c);
             IntPtr lp = MakeLParam(c.X, c.Y);
@@ -1116,7 +1199,7 @@ namespace CopyMyJob
                 Native.PostMessage(target, dbl, mk, lp);
                 Native.PostMessage(target, up, IntPtr.Zero, lp);
             }
-            return Program.D("ok", true, "how", "message");
+            return Program.D("did", true, "how", "message");
         }
 
         internal static IntPtr FocusOf(IntPtr h)
@@ -1133,13 +1216,13 @@ namespace CopyMyJob
         {
             Check(h);
             IntPtr f = FocusOf(h);
-            if (IgnoresMessages(f)) return Program.D("ok", false, "why", "this app only takes typing while it is in front");
+            if (IgnoresMessages(f)) return Uia.HasField(h) ? Uia.TypeInField(text.Replace("\r\n", "\n")) : Program.D("did", false, "why", "this app only takes typing while it is in front");
             foreach (char ch in text.Replace("\r\n", "\n"))
             {
                 if (ch == '\n') { PostKey(f, 0x0D); continue; }
                 Native.PostMessage(f, 0x102, new IntPtr(ch), new IntPtr(1));
             }
-            return Program.D("ok", true, "how", "message");
+            return Program.D("did", true, "how", "message");
         }
 
         static void PostKey(IntPtr f, ushort vk)
@@ -1155,7 +1238,16 @@ namespace CopyMyJob
         {
             Check(h);
             IntPtr f = FocusOf(h);
-            if (IgnoresMessages(f)) return Program.D("ok", false, "why", "this app only takes keys while it is in front");
+            if (IgnoresMessages(f))
+            {
+                // Select all, then the next words replace what is there.
+                if (Uia.HasField(h) && string.Join("+", names.ToArray()).Replace(" ", "").ToLowerInvariant() == "ctrl+a")
+                {
+                    Uia.SelectField();
+                    return Program.D("did", true, "how", "field");
+                }
+                return Program.D("did", false, "why", "this app only takes keys while it is in front");
+            }
             var vks = new List<ushort>();
             foreach (var raw in names)
             {
@@ -1163,14 +1255,14 @@ namespace CopyMyJob
                 ushort vk;
                 if (Input.Names.TryGetValue(n, out vk))
                 {
-                    if (Input.IsModifier(vk)) return Program.D("ok", false, "why", "shortcuts need the window in front");
+                    if (Input.IsModifier(vk)) return Program.D("did", false, "why", "shortcuts need the window in front");
                     vks.Add(vk);
                 }
                 else if (n.Length == 1) { Native.PostMessage(f, 0x102, new IntPtr(n[0]), new IntPtr(1)); }
                 else throw new ArgumentException("unknown key: " + n);
             }
             foreach (var vk in vks) PostKey(f, vk);
-            return Program.D("ok", true, "how", "message");
+            return Program.D("did", true, "how", "message");
         }
     }
 
@@ -1552,6 +1644,11 @@ namespace CopyMyJob
         static long lastEsc, lastTakeover;
         static int anchorX, anchorY;
         static bool paused;
+        // Live: you and Pipdo share the PC. While you use the mouse or keyboard it waits, and goes on when you stop.
+        const int StillMs = 1600;
+        static bool together, byInput;
+        static int lastInput;
+        static System.Windows.Forms.Timer still;
 
         public static bool Paused { get { return paused; } }
 
@@ -1568,24 +1665,52 @@ namespace CopyMyJob
         {
             if (paused) return;
             paused = true;
+            Program.pill.PausedText = byInput ? "Your turn. I go on when you stop" : by == "mouse" ? "Paused. You moved the mouse" : "Paused";
             Program.pill.SetHold("paused");
             Program.Emit(Program.D("event", "pause", "by", by));
         }
 
         // Pause from the app or the MCP caller: the same bar, but it never counts as you taking over.
-        public static void Hold(string by) { Pause(by); }
+        public static void Hold(string by)
+        {
+            byInput = false;
+            if (paused) { Program.pill.PausedText = "Paused"; Program.pill.SetHold("paused"); }
+            Pause(by);
+        }
+
+        internal static void Touched(string by)
+        {
+            lastInput = Environment.TickCount;
+            if (paused) return;
+            byInput = true;
+            Pause(by);
+            if (still == null)
+            {
+                still = new System.Windows.Forms.Timer();
+                still.Interval = 150;
+                still.Tick += delegate
+                {
+                    if (!paused || !byInput) { still.Stop(); return; }
+                    bool pressed = (Native.GetAsyncKeyState(1) & 0x8000) != 0 || (Native.GetAsyncKeyState(2) & 0x8000) != 0;
+                    if (pressed || Program.talking) lastInput = Environment.TickCount;
+                    else if (Environment.TickCount - lastInput > StillMs) Resume("still");
+                };
+            }
+            still.Start();
+        }
 
         public static void Resume(string by)
         {
             if (!paused) return;
-            paused = false;
+            paused = byInput = false;
             Reanchor();
             if (!Program.talking) Program.pill.SetHold("");
             Program.Emit(Program.D("event", "resume", "by", by));
         }
 
-        public static void Arm(bool on)
+        public static void Arm(bool on, bool with)
         {
+            together = on && with;
             if (on && kb == IntPtr.Zero)
             {
                 IntPtr mod = Native.GetModuleHandle(null);
@@ -1601,7 +1726,7 @@ namespace CopyMyJob
                 if (kb != IntPtr.Zero) Native.UnhookWindowsHookEx(kb);
                 if (ms != IntPtr.Zero) Native.UnhookWindowsHookEx(ms);
                 kb = ms = IntPtr.Zero;
-                paused = false;
+                paused = byInput = false;
                 Program.pill.SetHold("");
             }
         }
@@ -1635,7 +1760,7 @@ namespace CopyMyJob
                              k.vkCode != 0xA2 && k.vkCode != 0xA3 && k.vkCode != 0xA4 && k.vkCode != 0xA5 &&
                              !Program.talk.IsShortcut((int)k.vkCode)) // talking to Pipdo is not taking over
                     {
-                        Takeover("keyboard");
+                        if (together) Touched("keyboard"); else Takeover("keyboard");
                     }
                 }
             }
@@ -1655,9 +1780,10 @@ namespace CopyMyJob
                     if (msg == 0x200)
                     {
                         int dx = m.pt.X - anchorX, dy = m.pt.Y - anchorY;
-                        if (!paused && dx * dx + dy * dy > 40 * 40) Pause("mouse");
+                        if (paused) { if (byInput) lastInput = Environment.TickCount; }
+                        else if (dx * dx + dy * dy > 40 * 40) { if (together) Touched("mouse"); else Pause("mouse"); }
                     }
-                    else if (msg == 0x201 || msg == 0x204 || msg == 0x207 || msg == 0x20A || msg == 0x20E) Takeover("mouse");
+                    else if (msg == 0x201 || msg == 0x204 || msg == 0x207 || msg == 0x20A || msg == 0x20E) { if (together) Touched("mouse"); else Takeover("mouse"); }
                 }
             }
             return Native.CallNextHookEx(IntPtr.Zero, code, w, l);
@@ -1781,6 +1907,7 @@ namespace CopyMyJob
         string state = "hidden", text = "";
         // Shown over the agent's own state: "paused" (you moved the mouse), "talk" (you are typing to it), "ask" (it asked you).
         string hold = "";
+        public string PausedText = "Paused";
         int screen = -1;
         bool bottom;
         int askMs;
@@ -1866,7 +1993,7 @@ namespace CopyMyJob
             {
                 var fmt = new StringFormat(StringFormat.GenericTypographic) { Trimming = StringTrimming.EllipsisCharacter, FormatFlags = StringFormatFlags.NoWrap, LineAlignment = StringAlignment.Center };
                 string look = hold.Length > 0 && (state == "working") ? hold : state;
-                string shown = look == "paused" ? "Paused. You moved the mouse" : look == "talk" ? "Waiting while you type" : look == "hear" ? "Listening to you" : look == "ask" ? "It asked you something" : text;
+                string shown = look == "paused" ? PausedText : look == "talk" ? "Waiting while you type" : look == "hear" ? "Listening to you" : look == "ask" ? "It asked you something" : text;
                 if (state == "confirm")
                 {
                     int left = Math.Max(0, (int)Math.Ceiling((askMs - (DateTime.UtcNow - since).TotalMilliseconds) / 1000.0));
@@ -1882,12 +2009,13 @@ namespace CopyMyJob
                 Action talkNow = () => Program.talk.Open("note", "", false, 0);
                 if (look == "working")
                 {
-                    buttons.Add(Tuple.Create("Talk", 56 * s, ghost, Color.White, talkNow));
+                    // In Live you talk without a button, and typing has its own on the live bar.
+                    if (!Program.live.On) buttons.Add(Tuple.Create("Talk", 56 * s, ghost, Color.White, talkNow));
                     buttons.Add(Tuple.Create("Stop", 56 * s, ghost, Color.White, stop));
                 }
                 else if (look == "paused")
                 {
-                    buttons.Add(Tuple.Create("Talk", 56 * s, ghost, Color.White, talkNow));
+                    if (!Program.live.On) buttons.Add(Tuple.Create("Talk", 56 * s, ghost, Color.White, talkNow));
                     buttons.Add(Tuple.Create("Resume", 74 * s, Mint, dark, (Action)(() => Hooks.Resume("button"))));
                     buttons.Add(Tuple.Create("Stop", 56 * s, ghost, Color.White, stop));
                 }
@@ -2124,13 +2252,35 @@ namespace CopyMyJob
             catch { return false; }
         }
 
-        public static void Say(string text)
+        // What it is saying, or said last, and when it stopped: in Live the open microphone hears it too.
+        public static string Said { get; private set; }
+        public static DateTime EndedAt { get; private set; }
+        static DateTime askedAt;
+        public static bool Busy
+        {
+            get
+            {
+                try { return synth != null && (synth.State == SynthesizerState.Speaking || (DateTime.UtcNow - askedAt).TotalMilliseconds < 300); }
+                catch { return false; }
+            }
+        }
+
+        public static void Say(string text, bool queue = false)
         {
             if (string.IsNullOrEmpty(text)) return;
+            // The tests look at what it would say; they make no sound.
+            if (Program.TestDir != null) { Said = text; return; }
             try
             {
-                if (synth == null) { synth = new SpeechSynthesizer(); synth.SetOutputToDefaultAudioDevice(); }
-                synth.SpeakAsyncCancelAll();
+                if (synth == null)
+                {
+                    synth = new SpeechSynthesizer();
+                    synth.SetOutputToDefaultAudioDevice();
+                    synth.SpeakCompleted += delegate { EndedAt = DateTime.UtcNow; };
+                }
+                if (!queue) synth.SpeakAsyncCancelAll();
+                Said = queue && Busy ? Said + " " + text : text;
+                askedAt = DateTime.UtcNow;
                 synth.SpeakAsync(text);
             }
             catch { }
@@ -2148,9 +2298,12 @@ namespace CopyMyJob
     static class Ear
     {
         const int TapMs = 260, PauseMs = 1700, NothingMs = 8000, LongestMs = 60000, WindUpMs = 1500;
+        // Live: the pause that ends a sentence, and the longest one before it is passed on anyway.
+        const int LivePauseMs = 800, LiveLongestMs = 25000;
         static readonly BlockingCollection<Action> work = new BlockingCollection<Action>();
         static readonly ManualResetEvent idle = new ManualResetEvent(true);
         static readonly List<string> heard = new List<string>();
+        static readonly List<List<string>> others = new List<List<string>>();
         static System.Windows.Forms.Timer tick;
         // Only the worker thread touches the engine, so opening a microphone never freezes the bar.
         static SpeechRecognitionEngine engine;
@@ -2167,7 +2320,14 @@ namespace CopyMyJob
         // Tests: how long the shortcut counts as held.
         internal static int TestHoldMs;
 
-        public static bool Active { get { return active; } }
+        // Open for one sentence. Live stays open while you work, so it does not count: your mouse and keys still mean something then.
+        public static bool Active { get { return active && source != "live"; } }
+        public static bool Live { get { return active && source == "live"; } }
+        // Live: you are in the middle of a sentence.
+        public static bool Talking { get { return Live && (heard.Count > 0 || guess.Length > 0); } }
+        static DateTime sentenceAt;
+        static bool inSentence;
+        static string sentWords = "";
 
         public static void Init()
         {
@@ -2193,7 +2353,8 @@ namespace CopyMyJob
         {
             work.Add(() =>
             {
-                if (engine != null && Same(say, phrases) && Same(appNames, apps)) return;
+                // Live is using the engine: it keeps the words it has.
+                if (Live || (engine != null && Same(say, phrases) && Same(appNames, apps))) return;
                 phrases = say;
                 apps = appNames;
                 if (engine != null) { idle.WaitOne(2000); engine.Dispose(); engine = null; }
@@ -2230,7 +2391,7 @@ namespace CopyMyJob
             e.AudioLevelUpdated += (o, a) => { level = a.AudioLevel; };
             e.SpeechHypothesized += (o, a) =>
             {
-                if (!active || a.Result == null) return;
+                if (!active || a.Result == null || Echo(a.Result, null)) return;
                 guess = a.Result.Text;
                 lastWord = DateTime.UtcNow;
             };
@@ -2242,7 +2403,14 @@ namespace CopyMyJob
                 if (!Command(best) && best.Words.Count <= 2 && heard.Count == 0)
                     foreach (var other in a.Result.Alternates)
                         if (Command(other)) { best = other; break; }
+                if (Echo(a.Result, best)) { guess = ""; return; }
                 Add(best.Text, Command(best) ? Math.Max(0.6, best.Confidence) : best.Confidence);
+                // What else it could have been; your AI knows the screen, so it can often tell which one you meant.
+                var also = new List<string> { best.Text };
+                if (!Command(best))
+                    foreach (var other in a.Result.Alternates)
+                        if (also.Count < 4 && !also.Contains(other.Text)) also.Add(other.Text);
+                others.Add(also);
             };
             e.SpeechRecognitionRejected += (o, a) => { if (active && guess.Length > 0) Add(guess, 0.1); };
             e.RecognizeCompleted += (o, a) =>
@@ -2252,6 +2420,20 @@ namespace CopyMyJob
                 Done();
             };
             engine = e;
+        }
+
+        // Live: Pipdo's own voice comes back through the microphone. Anything that started while it was speaking is dropped,
+        // except a whole command it did not say itself, such as "stop".
+        static bool Echo(RecognitionResult r, RecognizedPhrase best)
+        {
+            if (source != "live") return false;
+            double length = r.Audio == null ? 0 : r.Audio.Duration.TotalMilliseconds;
+            bool over = Voice.Busy || DateTime.UtcNow.AddMilliseconds(-length - 450) < Voice.EndedAt;
+            if (!over) return false;
+            if (best == null) return true;
+            if (!Command(best) || (Voice.Said ?? "").IndexOf(best.Text, StringComparison.OrdinalIgnoreCase) >= 0) return true;
+            Voice.Hush();
+            return false;
         }
 
         static bool Command(RecognizedPhrase p) { return p.Grammar != null && p.Grammar.Name == "command"; }
@@ -2278,7 +2460,7 @@ namespace CopyMyJob
             return (all + " " + guess).Trim();
         }
 
-        // from: "hold" (until you let go of holdKey), "press", "app" (the Pipdo window) or "box" (the answer box).
+        // from: "hold" (until you let go of holdKey), "press", "app" (the Pipdo window), "box" (the answer box) or "live" (sentence after sentence).
         public static bool Start(string from, int holdKey, Action<string, bool, double> to)
         {
             if (active || !Voice.CanListen) return false;
@@ -2290,7 +2472,9 @@ namespace CopyMyJob
             key = holdKey;
             sink = to;
             heard.Clear();
-            guess = "";
+            others.Clear();
+            guess = sentWords = "";
+            inSentence = false;
             early = null;
             sure = counted = level = 0;
             started = lastWord = DateTime.UtcNow;
@@ -2303,6 +2487,20 @@ namespace CopyMyJob
             return true;
         }
 
+        // Tests only: a recording heard at the speed it was spoken, so the pauses between sentences are real.
+        sealed class Spoken : FileStream
+        {
+            readonly DateTime from = DateTime.UtcNow;
+            public Spoken(string file) : base(file, FileMode.Open, FileAccess.Read) { Position = 44; }
+            public override int Read(byte[] buffer, int offset, int count)
+            {
+                int n = base.Read(buffer, offset, Math.Min(count, 3200));
+                double ahead = Position / 32.0 - (DateTime.UtcNow - from).TotalMilliseconds;
+                if (ahead > 0) Thread.Sleep((int)ahead);
+                return n;
+            }
+        }
+
         static void Begin(int s)
         {
             if (s != session || !active) return;
@@ -2311,7 +2509,9 @@ namespace CopyMyJob
             {
                 Build();
                 idle.WaitOne(2000);
-                if (Program.TestDir != null) engine.SetInputToWaveFile(Path.Combine(Program.TestDir, "say.wav"));
+                if (Program.TestDir != null && source == "live")
+                    engine.SetInputToAudioStream(new Spoken(Path.Combine(Program.TestDir, "say.wav")), new System.Speech.AudioFormat.SpeechAudioFormatInfo(16000, System.Speech.AudioFormat.AudioBitsPerSample.Sixteen, System.Speech.AudioFormat.AudioChannel.Mono));
+                else if (Program.TestDir != null) engine.SetInputToWaveFile(Path.Combine(Program.TestDir, "say.wav"));
                 else engine.SetInputToDefaultAudioDevice();
                 idle.Reset();
                 engine.RecognizeAsync(RecognizeMode.Multiple);
@@ -2355,6 +2555,7 @@ namespace CopyMyJob
             var now = DateTime.UtcNow;
             double ms = (now - started).TotalMilliseconds;
             string words = Words();
+            if (source == "live") { LiveTick(now, words); return; }
             if (!ending)
             {
                 if (key != 0)
@@ -2392,6 +2593,52 @@ namespace CopyMyJob
                 lastSent = now;
                 Program.Emit(Program.D("event", "voice", "state", "listening", "from", source, "text", words, "level", level));
             }
+        }
+
+        static void LiveTick(DateTime now, string words)
+        {
+            if (words.Length > 0)
+            {
+                if (!inSentence) { inSentence = true; sentenceAt = now; target = Native.GetForegroundWindow(); }
+                double quiet = (now - lastWord).TotalMilliseconds;
+                // Words Windows is still deciding on get a little longer.
+                if (quiet > (guess.Length == 0 ? LivePauseMs : LivePauseMs + 1400) || (now - sentenceAt).TotalMilliseconds > LiveLongestMs)
+                {
+                    Sentence();
+                    words = "";
+                }
+            }
+            Program.live.Hear(words, level);
+            double since = (now - lastSent).TotalMilliseconds;
+            if (since < 90 || (words == sentWords && level < 4 && since < 1000)) return;
+            lastSent = now;
+            sentWords = words;
+            Program.Emit(Program.D("event", "voice", "state", "listening", "from", "live", "text", words, "level", level));
+        }
+
+        // Live: hand this sentence on and keep listening.
+        static void Sentence()
+        {
+            string words = Words();
+            double confidence = counted == 0 ? 0 : sure / counted;
+            var also = Others(words);
+            heard.Clear();
+            others.Clear();
+            guess = "";
+            sure = counted = 0;
+            inSentence = false;
+            if (words.Length > 0) Program.Emit(Program.D("event", "spoken", "text", words, "sure", Math.Round(confidence, 2), "hwnd", target.ToInt64(), "live", true, "also", also));
+        }
+
+        static string[] Others(string words)
+        {
+            var list = new List<string>();
+            for (int k = 1; k < 4; k++)
+            {
+                string t = string.Join(" ", others.ConvertAll(o => o.Count > k ? o[k] : o[0]).ToArray());
+                if (t.Length > 0 && !t.Equals(words, StringComparison.OrdinalIgnoreCase) && !list.Exists(x => x.Equals(t, StringComparison.OrdinalIgnoreCase))) list.Add(t);
+            }
+            return list.ToArray();
         }
 
         // The sentence is over: finish hearing it, then hand it on.
@@ -2443,6 +2690,12 @@ namespace CopyMyJob
         static void Done()
         {
             if (!active) return;
+            if (source == "live")
+            {
+                Sentence();
+                Drop("ended", Program.TestDir != null ? null : "The microphone stopped. Press Unmute to try again.");
+                return;
+            }
             string words = Words();
             double confidence = counted == 0 ? 0 : sure / counted;
             if (words.Length == 0) { Fail("nothing", "I didn’t catch that. Try again a little closer to the microphone."); return; }
@@ -2455,7 +2708,7 @@ namespace CopyMyJob
             Program.Emit(Program.D("event", "voice", "state", speaks ? "off" : "done", "from", from, "text", words, "level", 0, "problem", ""));
             if (!speaks) return;
             Program.bar.Think(words);
-            Program.Emit(Program.D("event", "spoken", "text", words, "sure", Math.Round(confidence, 2), "hwnd", hwnd.ToInt64()));
+            Program.Emit(Program.D("event", "spoken", "text", words, "sure", Math.Round(confidence, 2), "hwnd", hwnd.ToInt64(), "also", Others(words)));
             if (seen) Program.Emit(Program.D("event", "talk", "open", false));
         }
     }
@@ -2711,6 +2964,206 @@ namespace CopyMyJob
         }
     }
 
+    // Live: a small bar at the bottom of the screen while you work together. It shows that the microphone is open,
+    // your words as they are heard and what Pipdo said last. Never takes focus; left out of screenshots.
+    class LiveBar : LayeredForm
+    {
+        const int Waves = 12;
+        static readonly Color Body = Color.FromArgb(248, 23, 26, 53);
+        static readonly Color Mint = Color.FromArgb(255, 101, 231, 191);
+        static readonly Color Rose = Color.FromArgb(255, 240, 138, 128);
+        static readonly Color Soft = Color.FromArgb(255, 190, 200, 232);
+        static readonly FontFamily Family = UiFont();
+        readonly float[] wave = new float[Waves];
+        readonly List<KeyValuePair<RectangleF, Action>> hits = new List<KeyValuePair<RectangleF, Action>>();
+        readonly System.Windows.Forms.Timer timer = new System.Windows.Forms.Timer();
+        string words = "", main = "", sub = "";
+        bool mic, dirty;
+        int level, place; // place: 0 centre, 1 right, 2 left
+        float smooth;
+        Rectangle area;
+
+        public bool On { get; private set; }
+
+        public LiveBar() : base(false)
+        {
+            timer.Interval = 50;
+            timer.Tick += delegate { Step(); };
+        }
+
+        public void Open(bool micOn)
+        {
+            if (!On)
+            {
+                On = true;
+                place = 0;
+                main = sub = "";
+                area = Screen.FromPoint(Cursor.Position).WorkingArea;
+            }
+            mic = micOn;
+            words = "";
+            level = 0;
+            dirty = true;
+            timer.Start();
+            Step();
+        }
+
+        public void Off()
+        {
+            if (!On) return;
+            On = false;
+            timer.Stop();
+            Conceal();
+        }
+
+        public void Hear(string w, int volume)
+        {
+            if (words != w) { words = w ?? ""; dirty = true; }
+            level = volume;
+        }
+
+        public void Say(string t, string s) { main = t ?? ""; sub = s ?? ""; dirty = true; }
+
+        // About to click under the bar: step aside, to a corner the click is not in.
+        public void Avoid(int x, int y)
+        {
+            if (!On || ScreenRect.IsEmpty) return;
+            var r = ScreenRect;
+            r.Inflate(20, 20);
+            if (!r.Contains(x, y)) return;
+            place = x < area.Left + area.Width / 2 ? 1 : 2;
+            dirty = true;
+            Step();
+        }
+
+        void Step()
+        {
+            if (!On) return;
+            float want = mic ? Math.Min(1f, level / 55f) : 0;
+            smooth += (want - smooth) * (want > smooth ? 0.7f : 0.3f);
+            bool moving = smooth > 0.02f;
+            for (int i = 0; i < Waves && !moving; i++) moving = wave[i] > 0.02f;
+            // Nothing to hear and nothing new to show: leave the screen alone.
+            if (!moving && !dirty) return;
+            Array.Copy(wave, 1, wave, 0, Waves - 1);
+            wave[Waves - 1] = moving ? smooth : 0;
+            dirty = false;
+            Render();
+        }
+
+        void Render()
+        {
+            float s = Scale(), m = 14 * s, pad = 18 * s, gap = 14 * s;
+            float W = Math.Min(720 * s, area.Width - 2 * m - 8);
+            using (var fMain = new Font(Family, 17.5f * s, FontStyle.Regular, GraphicsUnit.Pixel))
+            using (var fSub = new Font(Family, 14f * s, FontStyle.Regular, GraphicsUnit.Pixel))
+            using (var fBtn = new Font(Family, 14.5f * s, FontStyle.Bold, GraphicsUnit.Pixel))
+            using (var probe = new Bitmap(1, 1))
+            using (var pg = Graphics.FromImage(probe))
+            using (var fmt = new StringFormat(StringFormat.GenericTypographic) { Trimming = StringTrimming.EllipsisWord })
+            using (var one = new StringFormat(StringFormat.GenericTypographic) { Trimming = StringTrimming.EllipsisCharacter, FormatFlags = StringFormatFlags.NoWrap })
+            using (var center = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center })
+            {
+                float left = 62 * s, bt = 58 * s, bm = 82 * s, be = 54 * s, bg = 7 * s, btns = bt + bm + be + 2 * bg;
+                float textW = W - 2 * pad - left - 2 * gap - btns;
+                bool hearing = words.Length > 0;
+                string shown = hearing ? words : main.Length > 0 ? main : mic ? "I’m listening. What should we do?" : "What should we do?";
+                string under = hearing ? "Listening…" : sub.Length > 0 ? sub : mic ? "Just talk. Say stop to stop me." : "Press Type to write it.";
+                float line = pg.MeasureString("Ag", fMain, 1000, fmt).Height;
+                // A long sentence keeps its end, which is the part you just said.
+                if (hearing)
+                    while (pg.MeasureString(shown, fMain, new SizeF(textW, 4000), fmt).Height > line * 2.2f)
+                    {
+                        int i = shown.IndexOf(' ', shown.StartsWith("… ") ? 2 : 0);
+                        if (i < 0) break;
+                        shown = "… " + shown.Substring(i + 1);
+                    }
+                float th = Math.Max(line, Math.Min(line * 2.05f, pg.MeasureString(shown, fMain, new SizeF(textW, 4000), fmt).Height));
+                float H = Math.Max(66 * s, th + 22 * s + 24 * s);
+                int bw = (int)Math.Ceiling(W + 2 * m), bh = (int)Math.Ceiling(H + 2 * m);
+                using (var bmp = new Bitmap(bw, bh, PixelFormat.Format32bppArgb))
+                using (var g = Graphics.FromImage(bmp))
+                {
+                    g.SmoothingMode = SmoothingMode.AntiAlias;
+                    g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
+                    g.Clear(Color.Transparent);
+                    var body = new RectangleF(m, m, W, H);
+                    float radius = 24 * s;
+                    for (int k = 7; k >= 1; k--)
+                    {
+                        var sh = body;
+                        sh.Inflate(k * s, k * s);
+                        sh.Offset(0, 2 * s);
+                        using (var p = Rounded(sh, radius + k * s))
+                        using (var b = new SolidBrush(Color.FromArgb(8, 0, 0, 0))) g.FillPath(b, p);
+                    }
+                    using (var p = Rounded(body, radius))
+                    {
+                        using (var b = new SolidBrush(Body)) g.FillPath(b, p);
+                        using (var pen = new Pen(mic ? Color.FromArgb(120, Mint) : Color.FromArgb(46, 255, 255, 255), 1.2f * s)) g.DrawPath(pen, p);
+                    }
+                    float cy = m + H / 2, x0 = m + pad;
+                    if (mic)
+                    {
+                        float step = left / Waves, w = step * 0.55f;
+                        for (int i = 0; i < Waves; i++)
+                        {
+                            float h = (5 + 30 * Math.Max(wave[i], 0.05f + 0.05f * (float)Math.Sin(i * 0.9))) * s;
+                            using (var p = Rounded(new RectangleF(x0 + i * step, cy - h / 2, w, h), w / 2))
+                            using (var b = new SolidBrush(Color.FromArgb(120 + 135 * (i + 1) / Waves, Mint))) g.FillPath(b, p);
+                        }
+                    }
+                    else
+                    {
+                        using (var p = Rounded(new RectangleF(x0, cy - 13 * s, left, 26 * s), 13 * s))
+                        using (var b = new SolidBrush(Color.FromArgb(46, Rose))) g.FillPath(b, p);
+                        using (var b = new SolidBrush(Rose)) g.DrawString("Mic off", fSub, b, new RectangleF(x0 - 4 * s, cy - 13 * s, left + 8 * s, 26 * s), center);
+                    }
+                    float tx = x0 + left + gap, ty = m + (H - th - 22 * s) / 2;
+                    using (var b = new SolidBrush(Color.FromArgb(250, 255, 255, 255))) g.DrawString(shown, fMain, b, new RectangleF(tx, ty, textW, th + 2 * s), fmt);
+                    using (var b = new SolidBrush(Soft)) g.DrawString(under, fSub, b, new RectangleF(tx, ty + th + 4 * s, textW, 20 * s), one);
+                    hits.Clear();
+                    float bxh = 34 * s, bx = m + W - pad - btns;
+                    Color ghost = Color.FromArgb(40, 255, 255, 255);
+                    Btn(g, new RectangleF(bx, cy - bxh / 2, bt, bxh), "Type", ghost, Color.White, fBtn, center, () => { if (!Program.talk.IsOpen) Program.talk.Open("note", "", false, 0); });
+                    Btn(g, new RectangleF(bx + bt + bg, cy - bxh / 2, bm, bxh), mic ? "Mute" : "Unmute", mic ? ghost : Mint, mic ? Color.White : Color.FromArgb(255, 23, 26, 53), fBtn, center, () => Act(mic ? "mute" : "unmute"));
+                    Btn(g, new RectangleF(bx + bt + bm + 2 * bg, cy - bxh / 2, be, bxh), "End", ghost, Color.White, fBtn, center, () => Act("end"));
+                    int px = place == 1 ? area.Right - bw : place == 2 ? area.Left : area.Left + (area.Width - bw) / 2;
+                    int py = area.Bottom - bh;
+                    // The status bar can be down here too.
+                    var pr = Program.pill.ScreenRect;
+                    if (!pr.IsEmpty && pr.IntersectsWith(new Rectangle(px, py, bw, bh))) py = pr.Top - bh + (int)(12 * s);
+                    Present(bmp, px, py);
+                }
+            }
+        }
+
+        static void Act(string what) { Program.Emit(Program.D("event", "live", "action", what)); }
+
+        void Btn(Graphics g, RectangleF r, string label, Color fill, Color ink, Font f, StringFormat center, Action act)
+        {
+            using (var p = Rounded(r, r.Height / 2))
+            using (var b = new SolidBrush(fill)) g.FillPath(b, p);
+            using (var b = new SolidBrush(ink)) g.DrawString(label, f, b, r, center);
+            hits.Add(new KeyValuePair<RectangleF, Action>(r, act));
+        }
+
+        protected override void OnMouseMove(MouseEventArgs e)
+        {
+            bool over = false;
+            foreach (var h in hits) if (h.Key.Contains(new PointF(e.X, e.Y))) over = true;
+            Cursor = over ? Cursors.Hand : Cursors.Default;
+            base.OnMouseMove(e);
+        }
+
+        protected override void OnMouseDown(MouseEventArgs e)
+        {
+            foreach (var h in hits.ToArray())
+                if (h.Key.Contains(new PointF(e.X, e.Y))) { h.Value(); break; }
+            base.OnMouseDown(e);
+        }
+    }
+
     // The answer box under the status bar: the agent's question, or "tell it something", with a text
     // field, Speak (Windows speech, on this laptop), Later and Send. A normal window so you can type
     // in it; hidden from screenshots like the rest. The agent does not act while it is open.
@@ -2776,9 +3229,9 @@ namespace CopyMyJob
                 Program.Activate(Handle);
                 input.Focus();
                 if (listening) StopMic();
-                else if (talks) StartMic(hold);
+                else if (talks && !Program.live.On) StartMic(hold);
             }
-            else if (!talks) Program.Emit(Program.D("event", "shortcut"));
+            else if (!talks || Program.live.On) Program.Emit(Program.D("event", "shortcut"));
             else if (Ear.Active) Ear.Stop();
             else Ear.Start(ShortcutHow, hold, null);
         }
@@ -2810,7 +3263,7 @@ namespace CopyMyJob
             input.AccessibleName = "Pipdo message";
             question.UseMnemonic = false;
             KeyDown += (o, e) => {
-                if (e.Control && e.KeyCode == Keys.M && Voice.CanListen) { e.SuppressKeyPress = true; ToggleMic(); }
+                if (e.Control && e.KeyCode == Keys.M && Voice.CanListen && !Program.live.On) { e.SuppressKeyPress = true; ToggleMic(); }
             };
             Deactivate += delegate { if (listening) StopMic(); };
             Style(ask, "Ask", Ghost, Color.White);
@@ -2876,13 +3329,15 @@ namespace CopyMyJob
             Program.talking = true;
             Text = m == "quick" ? "Pipdo quick task" : "Pipdo conversation";
             ask.Visible = guide.Visible = m == "quick";
+            // The live microphone is already open.
+            mic.Visible = Voice.CanListen && !Program.live.On;
             later.Text = m == "quick" ? "Cancel" : "Later";
             send.Text = m == "quick" ? "Do it" : "Send";
             kicker.Text = m == "quick" ? "PIPDO     /     QUICK TASK" : m == "question" ? "PIPDO NEEDS A DETAIL" : "TALK TO PIPDO";
-            question.Text = m == "quick" ? "What can I do for you?" : m == "question" ? text : "What should I change?";
+            question.Text = m == "quick" ? "What can I do for you?" : m == "question" ? text : Program.live.On ? "What should we do?" : "What should I change?";
             input.Text = fill;
             input.SelectionStart = fill.Length;
-            status.Text = m == "quick" ? text : "Enter to send     ·     Esc to go back     ·     Ctrl+M to speak";
+            status.Text = m == "quick" ? text : "Enter to send     ·     Esc to go back" + (Program.live.On ? "" : "     ·     Ctrl+M to speak");
             status.Tag = status.Text;
             deadline = DateTime.UtcNow.AddMilliseconds(timeoutMs <= 0 ? 180000 : Math.Max(10000, timeoutMs));
             if (m != "quick") Program.pill.SetHold(m == "question" ? "ask" : "talk");
@@ -2943,6 +3398,14 @@ namespace CopyMyJob
             if (!pr.IsEmpty && mode != "quick") wa = Screen.FromRectangle(pr).WorkingArea;
             int px = wa.Left + (wa.Width - W) / 2;
             int py = pr.IsEmpty ? wa.Top + (int)(60 * s) : (pr.Top < wa.Top + wa.Height / 2 ? pr.Bottom : pr.Top - y);
+            var lr = Program.live.ScreenRect;
+            if (mode == "note" && !lr.IsEmpty)
+            {
+                // Right above the live bar, where you pressed Type.
+                var la = Screen.FromRectangle(lr).WorkingArea;
+                Location = new Point(la.Left + (la.Width - W) / 2, Math.Max(la.Top, lr.Top - y));
+                return;
+            }
             Location = new Point(px, mode == "quick" ? wa.Top + (wa.Height - y) / 3 : Math.Max(wa.Top, Math.Min(py, wa.Bottom - y)));
         }
 

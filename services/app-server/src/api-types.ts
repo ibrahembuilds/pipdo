@@ -182,6 +182,8 @@ export interface AgentTaskView {
   instant: boolean;
   /** You said it instead of typing it. */
   spoken?: boolean;
+  /** It came from Live. */
+  live?: boolean;
   state: AgentState;
   /** What it is doing right now. */
   phase: 'starting' | 'looking' | 'thinking' | 'acting' | 'confirm' | 'paused' | 'asking' | 'ended';
@@ -321,6 +323,32 @@ export interface AgentChatLine {
   at: string;
 }
 
+export interface LiveLine {
+  id: number;
+  from: 'you' | 'pipdo';
+  /** unsure: words it did not act on. confirm: it waits for your click on Allow. */
+  kind: 'say' | 'question' | 'confirm' | 'result' | 'unsure' | 'error';
+  text: string;
+  at: string;
+  spoken?: boolean;
+}
+
+/** You and Pipdo working together: you talk or type at any moment, and it answers while it works. */
+export interface LiveView {
+  id: string;
+  startedAt: string;
+  mode: 'drive' | 'background';
+  /** The microphone is open. */
+  mic: boolean;
+  /** It reads its answers aloud. */
+  speak: boolean;
+  /** Why the microphone is off, when you did not turn it off. */
+  problem: string | null;
+  /** The task it is working on now. */
+  taskId: string | null;
+  lines: LiveLine[];
+}
+
 export interface AppWindowView {
   hwnd: number;
   title: string;
@@ -348,6 +376,8 @@ export interface AgentView {
   tasksToday: number;
   /** The task list running now, or the last one. */
   list: AgentListView | null;
+  /** Live is on: the conversation so far. */
+  live: LiveView | null;
 }
 
 export interface UpdateView {
@@ -413,6 +443,16 @@ export interface BrainChoice extends ModelSettings {
 
 export type LogoKey = 'claude' | 'codex' | 'gemini' | 'gemma' | 'openrouter' | 'ollama' | 'lmstudio' | 'opencode' | 'deepseek' | 'openai' | 'generic';
 
+/** getting: you are installing its program. waiting: you are signing in in the browser. closed: the window closed too early. late: nothing happened for a long time. */
+export interface AccountSignIn {
+  state: 'getting' | 'waiting' | 'done' | 'closed' | 'late';
+  /** Where you finish: a page in your browser, or questions in the small window. */
+  where: 'browser' | 'window';
+  /** The name on the small window. */
+  title: string;
+  since: string;
+}
+
 export interface ConnectionView {
   id: string;
   label: string;
@@ -441,6 +481,8 @@ export interface ConnectionView {
   keyFromEnv: boolean;
   /** Its own program is on this PC (always true for services that need none). */
   installed: boolean;
+  /** The sign-in that is going on, or how the last one ended. */
+  signIn: AccountSignIn | null;
   /** The official app or page to get it, or its key, from. */
   getName: string | null;
   getUrl: string | null;
@@ -481,7 +523,9 @@ export type ServerEvent =
   | { type: 'routines' }
   /** A newer Pipdo was found, or the update settings changed. */
   | { type: 'updates' }
-  /** What the microphone hears right now. from "app" is the Speak button; "hold" and "press" are the shortcut. */
+  /** Live started, ended, or something was said in it. */
+  | { type: 'live'; live: LiveView | null }
+  /** What the microphone hears right now. from "app" is the Speak button; "hold" and "press" are the shortcut; "live" is Live. */
   | { type: 'voice'; state: 'listening' | 'done' | 'off'; from: string; text: string; level: number; problem?: string }
   | { type: 'active'; active: ActiveView | null }
   | { type: 'finished'; outcome: 'verified' | 'needs_you' | 'cancelled' | 'already'; run: RunView }

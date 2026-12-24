@@ -1,7 +1,7 @@
 {
   "name": "@copy-my-job/model-hub",
   "private": true,
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Connects Claude Code, Codex, OpenCode, OpenRouter, Gemini and local models behind one interface, plus Council mode.",
   "type": "module",
   "exports": {
