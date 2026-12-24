@@ -14,6 +14,7 @@ const { values } = parseArgs({
     port: { type: 'string', default: process.env.CMJ_PORT ?? '0' },
     'no-window': { type: 'boolean', default: false },
     headed: { type: 'boolean', default: false },
+    quiet: { type: 'boolean', default: false },
     dev: { type: 'string' },
     help: { type: 'boolean', short: 'h' },
   },
@@ -24,6 +25,7 @@ if (values.help) {
 
   npm run app                  Start and open the app window
   npm run app -- --no-window   Start only; prints a link to open
+  npm run app -- --quiet       Open with the window on the taskbar
   npm run app -- --headed      Show the browser while it downloads reports
   npm run app -- --dev http://localhost:5173   Allow the Vite dev server (npm run app:dev)
 `);
@@ -32,7 +34,7 @@ if (values.help) {
 
 const home = process.env.CMJ_HOME ? resolve(process.env.CMJ_HOME) : repoHome();
 const token = randomBytes(24).toString('base64url');
-const app = await createAppServer({ home, token, port: Number(values.port), practice: true, shortcuts: !values['no-window'] && !values.dev, headed: values.headed, devOrigins: values.dev ? [values.dev] : [] });
+const app = await createAppServer({ home, token, port: Number(values.port), practice: true, shortcuts: !values['no-window'] && !values.dev, quiet: values.quiet, headed: values.headed, devOrigins: values.dev ? [values.dev] : [] });
 // The token travels in the URL fragment, which the browser never sends to any server.
 const link = `${values.dev ?? app.url}/#t=${token}`;
 

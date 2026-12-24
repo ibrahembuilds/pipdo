@@ -19,6 +19,7 @@ let portal: Awaited<ReturnType<typeof startPortal>>;
 let app: AppServer;
 let wf: Workflow;
 const events: ServerEvent[] = [];
+const opened: string[] = [];
 let stream: AbortController;
 
 const api = (path: string, init: RequestInit = {}) =>
@@ -87,7 +88,7 @@ before(async () => {
   mkdirSync(join(ui, 'assets'), { recursive: true });
   writeFileSync(join(ui, 'index.html'), '<!doctype html><title>t</title>');
   writeFileSync(join(ui, 'assets', 'a.js'), 'export {}');
-  app = await createAppServer({ home, token: TOKEN, display: false, uiDir: ui });
+  app = await createAppServer({ home, token: TOKEN, display: false, uiDir: ui, openFolder: async (folder) => { opened.push(folder); } });
   await listen();
 });
 
@@ -180,4 +181,9 @@ test('bad input is refused with a plain message', async () => {
   assert.equal((await post('/api/runs', { workflowId: wf.id, date: 'next week' })).status, 400);
   assert.equal((await post('/api/runs', { workflowId: wf.id, redo: ['format-disk'] })).status, 400);
   assert.equal((await post('/api/open', { runId: '00000000-0000-0000-0000-000000000000', kind: 'csv' })).status, 404);
+});
+
+test('Open Pipdo folder shows the folder Pipdo runs from, whatever the page sends', async () => {
+  assert.equal((await post('/api/source-folder', { folder: 'C:\\Windows' })).status, 200);
+  assert.deepEqual(opened, [REPO]);
 });

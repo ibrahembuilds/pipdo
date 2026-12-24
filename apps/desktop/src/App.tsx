@@ -1,20 +1,24 @@
 import { useEffect, useRef } from 'react';
 import type { MouseEvent, ReactNode } from 'react';
-import { IconCursor, IconPlug, IconRepeat, IconShield, Mark } from './icons.tsx';
+import { IconCursor, IconPlug, IconRepeat, IconShield, IconTune, Mark } from './icons.tsx';
 import { Sources } from './Sources.tsx';
 import { Agent } from './screens/Agent.tsx';
 import { Connections } from './screens/Connections.tsx';
 import { Routines } from './screens/Routines.tsx';
 import { Safety } from './screens/Safety.tsx';
+import { Settings } from './screens/Settings.tsx';
+import { wantsYou } from './routines.tsx';
 import type { Route } from './store.tsx';
 import { ROUTES, useApp } from './store.tsx';
 import { Toasts } from './ui.tsx';
+import { useShortcutListening } from './voice.tsx';
 
 const NAV: { route: Route; label: string; icon: ReactNode }[] = [
   { route: 'agent', label: 'Home', icon: <IconCursor /> },
   { route: 'routines', label: 'Routines', icon: <IconRepeat /> },
   { route: 'connections', label: 'Connections', icon: <IconPlug /> },
   { route: 'safety', label: 'Safety & privacy', icon: <IconShield /> },
+  { route: 'settings', label: 'Settings', icon: <IconTune /> },
 ];
 
 const SCREENS: Record<Route, () => ReactNode> = {
@@ -22,21 +26,26 @@ const SCREENS: Record<Route, () => ReactNode> = {
   routines: () => <Routines />,
   connections: () => <Connections />,
   safety: () => <Safety />,
+  settings: () => <Settings />,
 };
 
 /** One line that always says what the app is doing, in words; the dot is only a second cue. */
 function StateLine() {
-  const { live, active, signIn, overview, task } = useApp();
-  const needs = overview?.needsYou.length ?? 0;
+  const { live, active, signIn, overview, task, routines } = useApp();
+  const hearing = useShortcutListening();
+  const needs = (overview?.needsYou.length ?? 0) + (routines?.routines.filter(wantsYou).length ?? 0);
+  const due = routines?.routines.find((r) => r.waiting);
   let tone = 'idle';
   let text = 'Ready';
   if (!live) [tone, text] = ['error', 'Reconnecting to the app…'];
-  else if (task?.state === 'running') [tone, text] = ['working', task.mode === 'ask' ? 'Reading the screen' : task.mode === 'watch' ? 'Showing a task' : 'Working on your screen'];
+  else if (hearing) [tone, text] = ['working', 'Listening to you'];
+  else if (task?.state === 'running') [tone, text] = ['working', task.mode === 'ask' ? 'Reading the screen' : task.mode === 'watch' ? 'Showing a task' : task.mode === 'background' ? 'Working in the background' : 'Working on your screen'];
   else if (active) {
     const step = active.steps.find((s) => s.state === 'running');
     [tone, text] = ['working', active.stopping ? 'Stopping…' : `Running · ${step?.label ?? 'starting'}`];
   } else if (signIn?.state === 'open') [tone, text] = ['needs', 'Waiting for your sign-in'];
-  else if (needs) [tone, text] = ['needs', `${needs} ${needs === 1 ? 'run needs' : 'runs need'} you`];
+  else if (due) [tone, text] = ['needs', `“${due.name.slice(0, 24)}” is waiting to start`];
+  else if (needs) [tone, text] = ['needs', `${needs} ${needs === 1 ? 'routine needs' : 'routines need'} you`];
   return (
     <p className="state-line" role="status" aria-live="polite">
       <span className="dot" data-tone={tone} />
@@ -46,10 +55,10 @@ function StateLine() {
 }
 
 export function App() {
-  const { route, go, active, stop, toast, overview, task, stopTask, agent } = useApp();
+  const { route, go, active, stop, toast, overview, task, stopTask, agent, updates, setUpdates, routines } = useApp();
   const working = task?.state === 'running';
   const lastEsc = useRef(0);
-  const needs = overview?.needsYou.length ?? 0;
+  const needs = (overview?.needsYou.length ?? 0) + (routines?.routines.filter(wantsYou).length ?? 0);
 
   // Esc twice within a second stops a task or a run; Ctrl+K jumps to the task box.
   useEffect(() => {
@@ -92,7 +101,7 @@ export function App() {
           <Mark className="brand-mark" />
           <div>
             <div className="brand-name">Pipdo</div>
-            {ws ? <span className="brand-ws">{ws.practice ? 'Practice workspace' : `Workspace ${ws.workspace}`}</span> : null}
+            {ws && !ws.practice ? <span className="brand-ws">Workspace {ws.workspace}</span> : null}
           </div>
         </div>
         <nav className="nav" aria-label="Main">
@@ -105,16 +114,26 @@ export function App() {
                   {needs}
                 </span>
               ) : null}
+              {n.route === 'settings' && updates?.show ? <span className="nav-count" aria-label="Update available">1</span> : null}
             </a>
           ))}
         </nav>
         <Sources />
+        {updates?.show && updates.latest ? (
+          <div className="update-card" role="status">
+            <strong>Pipdo {updates.latest.version} is out</strong>
+            <div>
+              <button type="button" onClick={() => go('settings', 'updates')}>See what’s new</button>
+              <button type="button" onClick={() => void setUpdates({ hide: true })}>Not now</button>
+            </div>
+          </div>
+        ) : null}
         <div className="side-foot">
           <StateLine />
           <div className="stop-tip"><kbd>Esc</kbd><kbd>Esc</kbd> Stop anytime</div>
           <div className="usage">
             <span>Tasks today <b className="figure">{agent?.tasksToday ?? 0}</b></span>
-            <span>AI calls <b className="figure">{overview?.aiCallsToday ?? 0}</b></span>
+            <span>Used AI <b className="figure">{overview?.aiCallsToday ?? 0}</b></span>
           </div>
         </div>
       </aside>
@@ -130,10 +149,8 @@ export function Gate() {
   return (
     <div className="gate">
       <div className="panel">
-        <h1>Open Pipdo from its launcher</h1>
-        <p className="row-sub">
-          This window needs the key the launcher gives it. In the project folder, run <code className="path">npm run app</code>. It opens the app in its own window.
-        </p>
+        <h1>Open Pipdo from the Start menu</h1>
+        <p className="row-sub">For your safety, Pipdo works only in the window it opens itself. Close this tab, then open Pipdo from the Start menu.</p>
       </div>
     </div>
   );

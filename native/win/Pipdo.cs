@@ -1,10 +1,8 @@
-// Windowed shortcut target and one-shot, local Windows speech recognizer.
+// What the Start menu opens: brings the Pipdo window forward, or starts the app server.
 using System;
 using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;
-using System.Speech.Recognition;
-using System.Speech.Synthesis;
 using System.Text;
 using System.Threading;
 using System.Windows.Forms;
@@ -19,7 +17,7 @@ static class Pipdo {
     [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr window);
     [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr window, out int pid);
 
-    static bool FocusWindow() {
+    static bool FocusWindow(bool justLook = false) {
         bool found = false;
         EnumWindows((h, unused) => {
             if (!IsWindowVisible(h)) return true;
@@ -30,9 +28,10 @@ static class Pipdo {
             GetWindowThreadProcessId(h, out pid);
             try { using (var p = Process.GetProcessById(pid)) if (p.ProcessName != "msedge") return true; }
             catch { return true; }
+            found = true;
+            if (justLook) return false;
             if (IsIconic(h)) ShowWindowAsync(h, 9);
             SetForegroundWindow(h);
-            found = true;
             return false;
         }, IntPtr.Zero);
         return found;
@@ -40,13 +39,14 @@ static class Pipdo {
 
     [STAThread]
     static int Main(string[] args) {
-        if (args.Length == 1 && (args[0] == "--dictate" || args[0] == "--test-voice"))
-            return Dictate(args[0] == "--test-voice");
         try {
-            if (FocusWindow()) return 0;
+            // --quiet: Windows started it when you signed in. The window waits on the taskbar.
+            bool quiet = Array.IndexOf(args, "--quiet") >= 0;
+            if (FocusWindow(quiet)) return 0;
             bool first;
             using (var mutex = new Mutex(true, @"Local\PipdoDesktop", out first)) {
                 if (!first) {
+                    if (quiet) return 0;
                     for (int i = 0; i < 50 && !FocusWindow(); i++) Thread.Sleep(100);
                     return 0;
                 }
@@ -62,62 +62,18 @@ static class Pipdo {
                 string node = "node.exe";
                 string root = Path.GetFullPath(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, @"..\.."));
 #endif
-                var info = new ProcessStartInfo(node, @"services\app-server\src\launch.ts") {
+                var info = new ProcessStartInfo(node, @"services\app-server\src\launch.ts" + (quiet ? " --quiet" : "")) {
                     WorkingDirectory = root, UseShellExecute = false, CreateNoWindow = true
                 };
                 using (var server = Process.Start(info)) {
                     server.WaitForExit();
-                    if (server.ExitCode != 0) throw new Exception("Start failed. Run npm run app in the project folder for details.");
+                    if (server.ExitCode != 0) throw new Exception("Pipdo could not start. Try opening it again. If it keeps happening, restart your PC or install Pipdo again from pipdo.site.");
                 }
             }
             return 0;
         } catch (Exception e) {
             MessageBox.Show(e.Message, "Pipdo", MessageBoxButtons.OK, MessageBoxIcon.Error);
             return 1;
-        }
-    }
-
-    // The first line signals readiness. No audio or text is written to disk.
-    static int Dictate(bool test) {
-        using (var output = new StreamWriter(Console.OpenStandardOutput(), new UTF8Encoding(false))) {
-            output.AutoFlush = true;
-            try {
-                var installed = SpeechRecognitionEngine.InstalledRecognizers();
-                if (installed.Count == 0) return 2;
-                var selected = installed[0];
-                foreach (var item in installed)
-                    if (item.Culture.Equals(System.Globalization.CultureInfo.CurrentUICulture)) selected = item;
-                using (var engine = new SpeechRecognitionEngine(selected))
-                using (var sample = new MemoryStream()) {
-                    engine.LoadGrammar(new DictationGrammar());
-                    if (selected.Culture.TwoLetterISOLanguageName == "en") {
-                        var phrases = new GrammarBuilder(new Choices("open notepad", "open calculator", "open file explorer", "scroll down", "scroll up", "new tab"));
-                        phrases.Culture = selected.Culture;
-                        engine.LoadGrammar(new Grammar(phrases));
-                    }
-                    engine.EndSilenceTimeout = TimeSpan.FromMilliseconds(900);
-                    engine.EndSilenceTimeoutAmbiguous = TimeSpan.FromMilliseconds(1300);
-                    if (test) {
-                        using (var voice = new SpeechSynthesizer()) {
-                            voice.SetOutputToWaveStream(sample);
-                            voice.Speak("Open Notepad");
-                            voice.SetOutputToNull();
-                        }
-                        sample.Position = 0;
-                        engine.SetInputToWaveStream(sample);
-                    } else {
-                        engine.SetInputToDefaultAudioDevice();
-                    }
-                    output.WriteLine("ready " + selected.Culture.Name);
-                    var words = engine.Recognize(TimeSpan.FromSeconds(10));
-                    if (words == null || String.IsNullOrWhiteSpace(words.Text)) return 3;
-                    output.WriteLine(words.Text);
-                    return 0;
-                }
-            } catch (Exception e) {
-                if (test) output.WriteLine(e.ToString());
-                return 4;
-            }
         }
     }
 }

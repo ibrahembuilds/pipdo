@@ -50,9 +50,9 @@ export function Sources() {
         <div className="local-code">
           <div>
             <strong>Pipdo</strong>
-            <p>Find the interface in <code>apps/desktop/src</code> and the agent in <code>services/agent/src</code>.</p>
+            <p>See the files Pipdo runs from on this PC. The full source code is on GitHub.</p>
           </div>
-          <button type="button" className="btn" onClick={reveal}><IconFolder /> Open project folder</button>
+          <button type="button" className="btn" onClick={reveal}><IconFolder /> Open Pipdo folder</button>
         </div>
         {error && <p role="alert">{error}</p>}
         {groups.map(([title, entries]) => (

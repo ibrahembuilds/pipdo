@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import type { ModelSettings } from './api.ts';
+import type { ModelOption, ModelSettings } from './api.ts';
 import { post } from './api.ts';
 import { useApp } from './store.tsx';
 
@@ -36,6 +36,23 @@ export function EffortMeter({ effort, efforts }: { effort: string | null; effort
   );
 }
 
+/** The live list as <option>s, earlier versions in a group of their own. */
+export function ModelOptions({ models }: { models: ModelOption[] }) {
+  const older = models.filter((m) => m.older);
+  const line = (m: ModelOption) => (
+    <option key={m.id} value={m.id}>
+      {m.name}
+      {m.isNew ? ' · new' : ''}
+    </option>
+  );
+  return (
+    <>
+      {models.filter((m) => !m.older).map(line)}
+      {older.length ? <optgroup label="Earlier versions">{older.map(line)}</optgroup> : null}
+    </>
+  );
+}
+
 /**
  * Model and effort pickers for the AI that looks at the screen. Each change is saved to that
  * connection straight away and used from the next task.
@@ -62,12 +79,8 @@ export function ModelEffort({ id, name, s, disabled, onSaved }: { id: string; na
       <label className="tune">
         <span className="tune-label">Model</span>
         <select aria-label={`Model ${name} uses on the screen`} value={s.model ?? ''} onChange={(e) => void save('agentModel', e.target.value)} disabled={off}>
-          <option value="">{s.defaultModel ? `${s.defaultModel} (default)` : 'Default'}</option>
-          {s.models.map((m) => (
-            <option key={m} value={m}>
-              {m}
-            </option>
-          ))}
+          <option value="">{s.defaultModel ? `Automatic · ${s.models.find((m) => m.id === s.defaultModel)?.name ?? s.defaultModel}` : 'Automatic'}</option>
+          <ModelOptions models={s.models} />
         </select>
       </label>
       {s.efforts.length ? (

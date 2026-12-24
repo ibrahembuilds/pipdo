@@ -1,25 +1,30 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { FormEvent, KeyboardEvent } from 'react';
-import type { AgentMode, AgentStepView, AgentTaskView, AppWindowView, BrainChoice } from '../api.ts';
+import type { AgentMode, AgentStepView, AgentTaskView, AppWindowView } from '../api.ts';
 import { predictTask } from '../../../../services/agent/src/predict.ts';
+import { ModelMenu } from '../ModelMenu.tsx';
 import { VoiceInput } from '../VoiceInput.tsx';
 import { get, post } from '../api.ts';
 import { clock, duration, elapsed } from '../format.ts';
-import { IconAlert, IconAsk, IconCalculator, IconFile, IconFolder, IconPin, IconTune, IconCheck, IconChevron, IconClip, IconCursor, IconDot, IconEye, IconList, IconNow, IconPlay, IconSkip, IconSpeaker, IconStop, IconWindow } from '../icons.tsx';
+import { IconAlert, IconAsk, IconCalculator, IconFile, IconFolder, IconPin, IconCheck, IconChevron, IconClip, IconCursor, IconDot, IconEye, IconLayers, IconList, IconMic, IconNow, IconPause, IconPlay, IconSkip, IconStop, IconWindow } from '../icons.tsx';
 import type { Attached } from '../examples.tsx';
 import { ExampleChips, EXAMPLES_MAX, readExample } from '../examples.tsx';
 import type { StampKind } from '../ui.tsx';
 import { Logo, Stamp } from '../ui.tsx';
+import { RoutineStrip, SaveAsRoutine } from '../routines.tsx';
 import { useApp } from '../store.tsx';
-import { ModelEffort, modelLine, modelShort } from '../tune.tsx';
+import { modelLine, modelShort } from '../tune.tsx';
 import type { Draft } from '../tasklists.tsx';
 import { draftFrom, draftTasks, LIST_ACCEPT, LIST_ONLY, ListDraft, ListSlip } from '../tasklists.tsx';
 
 const MODE_NOTE: Record<AgentMode, string> = {
-  drive: 'Pipdo clicks and types. It asks before sending, paying or deleting.',
-  ask: 'Pipdo reads the screen and answers. It won’t click or type.',
-  watch: 'Preview each step on screen without clicking or typing.',
+  drive: 'Moves the pointer and types, so you can watch. Move your mouse to pause.',
+  background: 'Works inside one window. Your pointer and keyboard stay yours.',
+  ask: 'Reads the screen and answers. It won’t click or type.',
+  watch: 'Points at each step without clicking or typing.',
 };
+
+const MODE_NAME: Record<AgentMode, string> = { drive: 'With the mouse', background: 'In the background', watch: 'Show me', ask: 'Ask' };
 
 const QUICK = [
   { text: 'Open Notepad', icon: <IconFile /> },
@@ -35,6 +40,7 @@ const OUTCOME: Record<Exclude<AgentTaskView['state'], 'running'>, { kind: StampK
   asked: { kind: 'needs', text: 'Needs you' },
   failed: { kind: 'needs', text: 'Didn’t finish' },
   limit: { kind: 'stopped', text: 'Step limit' },
+  mouse: { kind: 'needs', text: 'Needs the mouse' },
 };
 
 const STEP_STATE: Record<AgentStepView['status'], { line: string; time: string }> = {
@@ -84,7 +90,7 @@ function phaseText(t: AgentTaskView): string {
     case 'confirm':
       return 'Waiting for you: press Allow or Cancel on the screen.';
     case 'paused':
-      return 'Paused. Use Talk, Resume or Stop on the bar at the top of the screen.';
+      return t.pausedBy === 'you' ? 'Paused. It goes on from here when you press Continue.' : 'Paused because you moved the mouse. Press Continue when you’re ready.';
     case 'asking':
       return 'It asked you something. Answer here or in the box on the screen.';
     case 'acting': {
@@ -98,7 +104,7 @@ function phaseText(t: AgentTaskView): string {
 
 /** The running task, live; afterwards, what happened. */
 function TaskSlip({ t, onAgain }: { t: AgentTaskView; onAgain: (mode: AgentMode) => void }) {
-  const { stopTask, steer } = useApp();
+  const { stopTask, pauseTask, steer } = useApp();
   const [now, setNow] = useState(Date.now());
   const [note, setNote] = useState('');
   const [reply, setReply] = useState('');
@@ -130,12 +136,15 @@ function TaskSlip({ t, onAgain }: { t: AgentTaskView; onAgain: (mode: AgentMode)
   return (
     <div className="slip-wrap">
       <article className="slip task-slip" aria-label={`${live ? 'Working on' : 'Finished'}: ${t.task}`} aria-busy={live}>
-        {outcome ? <Stamp kind={outcome.kind} text={t.mode === 'ask' && t.state === 'done' ? 'Answered' : outcome.text} /> : <Stamp kind="running" text={t.mode === 'ask' ? 'Reading' : t.mode === 'watch' ? 'Showing' : 'Working'} />}
+        {outcome ? <Stamp kind={outcome.kind} text={t.mode === 'ask' && t.state === 'done' ? 'Answered' : outcome.text} /> : <Stamp kind="running" text={t.paused ? 'Paused' : t.mode === 'ask' ? 'Reading' : t.mode === 'watch' ? 'Showing' : 'Working'} />}
         <header className="slip-head">
           <p className="slip-kicker task-kicker">
             {t.brainLogo ? <Logo logo={t.brainLogo} name={t.brainLabel ?? '?'} size={14} /> : <IconCursor className="kicker-icon" />}
             {t.list ? `Task ${t.list.index + 1} of ${t.list.total} · ` : ''}
-            {t.instant ? 'Instant · no AI needed' : [t.brainLabel ?? 'AI', modelLine(t.model, t.effort)].filter(Boolean).join(' · ')} · {t.mode === 'ask' ? 'Ask' : t.mode === 'watch' ? 'Show me' : 'Do it'}
+            {t.routine ? `${t.routine.name.slice(0, 60)} · ` : ''}
+            {t.repeat === 'steps' ? 'Saved steps · no AI' : t.instant ? 'Instant · no AI needed' : [t.brainLabel ?? 'AI', modelLine(t.model, t.effort)].filter(Boolean).join(' · ')} · {MODE_NAME[t.mode] ?? t.mode}
+            {t.spoken ? ' · You said' : ''}
+            {t.via ? ` · Asked by ${t.via}` : ''}
           </p>
           <h2 className="task-title">{t.task}</h2>
           <p className="slip-meta">
@@ -210,12 +219,30 @@ function TaskSlip({ t, onAgain }: { t: AgentTaskView; onAgain: (mode: AgentMode)
                 </label>
                 <input id="steer" value={note} onChange={(e) => setNote(e.target.value)} placeholder="Tell it something while it works" autoComplete="off" maxLength={1000} />
               </form>
-              <button type="button" className="btn btn-stop" onClick={() => void stopTask()}>
-                <IconStop /> Stop <kbd>Esc Esc</kbd>
-              </button>
+              <div className="run-controls" role="group" aria-label="Task controls">
+                {t.mode !== 'ask' ? (
+                  t.paused ? (
+                    <button type="button" className="btn btn-go" onClick={() => void pauseTask(false)}>
+                      <IconPlay /> Continue
+                    </button>
+                  ) : (
+                    <button type="button" className="btn btn-pause" onClick={() => void pauseTask(true)}>
+                      <IconPause /> Pause
+                    </button>
+                  )
+                ) : null}
+                <button type="button" className="btn btn-stop" onClick={() => void stopTask()} title={t.mode === 'drive' ? 'Or press Esc twice' : undefined}>
+                  <IconStop /> Stop
+                </button>
+              </div>
             </>
           ) : (
             <div className="actions">
+              {t.state === 'mouse' ? (
+                <button type="button" className="btn btn-primary" onClick={() => onAgain('drive')}>
+                  <IconCursor /> Continue with the mouse
+                </button>
+              ) : null}
               {t.mode === 'watch' && t.state === 'shown' ? (
                 <button type="button" className="btn btn-primary" onClick={() => onAgain('drive')}>
                   <IconCursor /> Do it for real
@@ -224,6 +251,7 @@ function TaskSlip({ t, onAgain }: { t: AgentTaskView; onAgain: (mode: AgentMode)
               <button type="button" className={`btn ${t.mode === 'watch' && t.state === 'shown' ? 'btn-quiet' : ''}`} onClick={() => onAgain(t.mode)}>
                 {t.mode === 'ask' ? 'Ask again' : 'Run it again'}
               </button>
+              <SaveAsRoutine t={t} />
             </div>
           )}
         </div>
@@ -232,61 +260,7 @@ function TaskSlip({ t, onAgain }: { t: AgentTaskView; onAgain: (mode: AgentMode)
   );
 }
 
-const TIER: Record<string, string> = {
-  subscription: 'your plan',
-  'per-token': 'pay per use',
-  free: 'free, may train',
-  local: 'on this laptop',
-};
-
-function BrainPicker({ brains, value, onChange, disabled }: { brains: BrainChoice[]; value: string | null; onChange: (id: string) => void; disabled?: boolean }) {
-  const [open, setOpen] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
-  const cur = brains.find((b) => b.id === value) ?? brains[0];
-  useEffect(() => {
-    if (!open) return;
-    const off = (e: MouseEvent) => {
-      if (!ref.current?.contains(e.target as Node)) setOpen(false);
-    };
-    window.addEventListener('mousedown', off);
-    return () => window.removeEventListener('mousedown', off);
-  }, [open]);
-  if (!cur) return null;
-  return (
-    <div className="picker" ref={ref} onKeyDown={(e) => e.key === 'Escape' && setOpen(false)}>
-      <button type="button" className="picker-btn" aria-haspopup="listbox" aria-expanded={open} onClick={() => setOpen((v) => !v)} disabled={disabled}>
-        <Logo logo={cur.logo} name={cur.name} size={22} />
-        <span>{cur.name}</span>
-        <IconChevron className="picker-caret" />
-      </button>
-      {open ? (
-        <ul className="picker-list" role="listbox" aria-label="AI that drives the screen">
-          {brains.map((b) => (
-            <li key={b.id}>
-              <button
-                type="button"
-                role="option"
-                aria-selected={b.id === cur.id}
-                onClick={() => {
-                  onChange(b.id);
-                  setOpen(false);
-                }}
-              >
-                <Logo logo={b.logo} name={b.name} size={23} />
-                <span className="picker-name">
-                  {b.name} <span className="picker-model">{modelShort(b.model ?? b.defaultModel ?? 'default', b.effort ?? b.defaultEffort)}</span>
-                </span>
-                <span className="picker-tier">{TIER[b.billing] ?? b.billing}</span>
-              </button>
-            </li>
-          ))}
-        </ul>
-      ) : null}
-    </div>
-  );
-}
-
-function AppStrip({ value, onChange, paused }: { value: number | null; onChange: (hwnd: number | null) => void; paused: boolean }) {
+function AppStrip({ value, onChange, paused, background }: { value: number | null; onChange: (hwnd: number | null) => void; paused: boolean; background?: boolean }) {
   const [apps, setApps] = useState<AppWindowView[] | null>(null);
   const load = useCallback(() => {
     get<{ apps: AppWindowView[] }>('/api/apps').then(
@@ -309,11 +283,11 @@ function AppStrip({ value, onChange, paused }: { value: number | null; onChange:
   }, [apps, value, onChange]);
   const chosen = apps?.find(a => a.hwnd === value);
   return (
-    <label className="window-select" title={chosen?.title ?? 'Use the window in front when Pipdo steps aside'}>
+    <label className="window-select" data-want={background && value === null ? true : undefined} title={chosen?.title ?? (background ? 'Pick the window to work in, or Pipdo uses the top one' : 'Use the window in front when Pipdo steps aside')}>
       {chosen?.icon ? <img src={chosen.icon} alt="" width="19" height="19" /> : <IconWindow />}
-      <span>{chosen?.process ?? 'Front window'}</span><IconChevron />
+      <span>{chosen?.process ?? (background ? 'Top window' : 'Front window')}</span><IconChevron />
       <select aria-label="Work in" disabled={paused} value={value ?? ''} onChange={e => onChange(e.target.value ? Number(e.target.value) : null)}>
-        <option value="">Front window</option>
+        <option value="">{background ? 'Top window' : 'Front window'}</option>
         {apps?.map(a => <option key={a.hwnd} value={a.hwnd}>{a.process} — {a.title}</option>)}
       </select>
     </label>
@@ -348,6 +322,7 @@ function RecentTasks({ list, onPick }: { list: AgentTaskView[]; onPick: (t: Agen
                   <span className="figure muted">{clock(t.startedAt)}</span>
                 </span>
               </button>
+              <SaveAsRoutine t={t} small />
             </li>
           );
         })}
@@ -356,49 +331,17 @@ function RecentTasks({ list, onPick }: { list: AgentTaskView[]; onPick: (t: Agen
   );
 }
 
-function QuickShortcut({ current, active }: { current: string; active: boolean }) {
-  const { refreshAgent, toast } = useApp();
-  const [value, setValue] = useState(current);
-  const [busy, setBusy] = useState(false);
-  const prefix = value === 'Off' ? 'Off' : value.split('+').slice(0, 2).join('+');
-  const key = value.split('+')[2] ?? 'Space';
-  const save = async () => {
-    setBusy(true);
-    try {
-      await post('/api/agent/shortcut', { shortcut: value });
-      await refreshAgent();
-      toast(value === 'Off' ? 'Quick shortcut turned off' : 'Quick shortcut saved', 'ok');
-    } catch (e) { toast((e as Error).message, 'error'); }
-    finally { setBusy(false); }
-  };
-  return (
-    <fieldset className="hotkey" disabled={busy}>
-      <legend>Quick panel shortcut</legend>
-      <select aria-label="Shortcut modifiers" value={prefix} onChange={e => setValue(e.target.value === 'Off' ? 'Off' : e.target.value + '+' + key)}>
-        <option value="Ctrl+Shift">Ctrl + Shift</option><option value="Ctrl+Alt">Ctrl + Alt</option><option>Off</option>
-      </select>
-      {prefix !== 'Off' && <select aria-label="Shortcut key" value={key} onChange={e => setValue(prefix + '+' + e.target.value)}>
-        {['Space', ...'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'].map(k => <option disabled={prefix === 'Ctrl+Alt' && k === 'P'} key={k}>{k}</option>)}
-      </select>}
-      <button className="btn btn-sm" type="button" disabled={value === current && (active || current === 'Off')} onClick={() => void save()}>Save shortcut</button>
-      <button className="btn btn-sm btn-quiet" type="button" onClick={() => setValue('Ctrl+Shift+Space')}>Reset</button>
-      {!active && current !== 'Off' && <small>Shortcut unavailable. Choose another combination or try saving again.</small>}
-    </fieldset>
-  );
-}
-
 export function Agent() {
-  const { agent, task, startTask, list, startList, go, refreshAgent, toast } = useApp();
+  const { agent, task, startTask, list, startList, go, refreshAgent, toast, runRoutine } = useApp();
   const [text, setText] = useState('');
   const [mode, setMode] = useState<AgentMode>(() => {
     const saved = localStorage.getItem('cmj.agentMode');
-    return saved === 'watch' || saved === 'ask' ? saved : 'drive';
+    return saved === 'watch' || saved === 'ask' || saved === 'background' ? saved : 'drive';
   });
-  const [brain, setBrain] = useState<string | null>(null);
   const [hwnd, setHwnd] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const [listening, setListening] = useState(false);
-  const [settings, setSettings] = useState(false);
+  const [live, setLive] = useState('');
   const [pinBusy, setPinBusy] = useState(false);
   const pins = agent?.pins ?? [];
   const pinned = pins.includes(text.trim());
@@ -413,7 +356,6 @@ export function Agent() {
     } finally { setPinBusy(false); }
   };
   const [examples, setExamples] = useState<Attached[]>([]);
-  const [speak, setSpeak] = useState(() => localStorage.getItem('cmj.speak') !== 'off');
   const [dragging, setDragging] = useState(false);
   const [draft, setDraft] = useState<Draft | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
@@ -421,18 +363,12 @@ export function Agent() {
   const box = useRef<HTMLTextAreaElement>(null);
   const running = task?.state === 'running' || list?.state === 'running';
   const brains = agent?.brains ?? [];
-  const chosen = brain ?? agent?.brain ?? null;
-  const current = brains.find((b) => b.id === chosen) ?? brains[0];
+  const chosen = agent?.brain ?? null;
 
   const fill = (value: string) => {
     setText(value);
     box.current?.focus();
     document.querySelector('.main')?.scrollTo({ top: 0 });
-  };
-
-  const toggleSpeak = (on: boolean) => {
-    setSpeak(on);
-    localStorage.setItem('cmj.speak', on ? 'on' : 'off');
   };
 
   const openList = async (f: File) => {
@@ -487,7 +423,7 @@ export function Agent() {
     const v = value.trim();
     if (!v || busy || running || listening) return;
     setBusy(true);
-    const ok = await startTask({ task: v, mode: m, brain: chosen, hwnd, speak, examples: examples.map(({ name, kind, data }) => ({ name, kind, data })) });
+    const ok = await startTask({ task: v, mode: m, brain: chosen, hwnd, examples: examples.map(({ name, kind, data }) => ({ name, kind, data })) });
     setBusy(false);
     if (ok) {
       setText('');
@@ -500,7 +436,7 @@ export function Agent() {
     const tasks = draftTasks(draft);
     if (!tasks.length) return toast('Tick at least one task.', 'error');
     setBusy(true);
-    const ok = await startList({ name: draft.name, tasks, shared: text.trim() || undefined, mode: m, brain: chosen, hwnd, speak, examples: examples.map(({ name, kind, data }) => ({ name, kind, data })) });
+    const ok = await startList({ name: draft.name, tasks, shared: text.trim() || undefined, mode: m, brain: chosen, hwnd, examples: examples.map(({ name, kind, data }) => ({ name, kind, data })) });
     setBusy(false);
     if (ok) {
       setDraft(null);
@@ -509,7 +445,7 @@ export function Agent() {
     }
   };
 
-  const suggestion = agent && !draft && !examples.length && !running && !listening && !hwnd && mode === 'drive'
+  const suggestion = agent && !draft && !examples.length && !running && !listening && !hwnd && (mode === 'drive' || mode === 'background')
     ? predictTask(agent.recent, pins, text) : null;
   const ready = draft ? draftTasks(draft).length : 0;
 
@@ -534,10 +470,14 @@ export function Agent() {
     <div className="page agent-page">
       <div className="page-head agent-head">
         <div>
-          <h1 className="page-title">How can I help?</h1>
-          <p className="page-lede">Type or speak. Move your mouse to pause a task.</p>
+          <h1 className="page-title">What should Pipdo do?</h1>
+          <p className="page-lede">Type or speak. Pause, continue or stop it any time.</p>
         </div>
-        {agent.quickKey && <div className="quick-hint"><span>From any app</span> {agent.shortcut?.split('+').map(key => <kbd key={key}>{key}</kbd>)}</div>}
+        {agent.quickKey && <button type="button" className="quick-hint" onClick={() => go('settings')} title="Works in every app. Click to change it.">
+          {agent.voice?.canListen && agent.voice.how !== 'type' ? <IconMic /> : null}
+          <span>{!agent.voice?.canListen || agent.voice.how === 'type' ? 'From any app' : agent.voice.how === 'hold' ? 'Hold and talk' : 'Press and talk'}</span>
+          {agent.shortcut?.split('+').map(key => <kbd key={key}>{key}</kbd>)}
+        </button>}
       </div>
 
       {!agent.available ? (
@@ -551,10 +491,10 @@ export function Agent() {
         <div className="banner">
           <IconAlert />
           <p>
-            <strong>Connect an AI so it can see the screen.</strong> Simple tasks like “scroll down” or “open notepad” work without one.
+            <strong>One step left: connect an AI.</strong> Pipdo uses your own Claude or ChatGPT plan to understand the screen. Simple tasks like “open notepad” already work.
           </p>
-          <button type="button" className="btn btn-sm" onClick={() => go('connections')}>
-            Open Connections
+          <button type="button" className="btn btn-sm btn-primary" onClick={() => go('connections')}>
+            Connect an AI
           </button>
         </div>
       ) : null}
@@ -580,8 +520,11 @@ export function Agent() {
           Describe the task
         </label>
         <div className="composer-mode" role="group" aria-label="How it works">
+          <button type="button" disabled={running} aria-pressed={mode === 'background'} onClick={() => pickMode('background')}>
+            <IconLayers /> Background
+          </button>
           <button type="button" disabled={running} aria-pressed={mode === 'drive'} onClick={() => pickMode('drive')}>
-            <IconCursor /> Do it
+            <IconCursor /> With the mouse
           </button>
           <button type="button" disabled={running} aria-pressed={mode === 'watch'} onClick={() => pickMode('watch')}>
             <IconEye /> Show me
@@ -597,7 +540,8 @@ export function Agent() {
             aria-describedby="mode-description"
             ref={box}
             rows={2}
-            value={text}
+            value={live ? [text.trimEnd(), live].filter(Boolean).join(' ') : text}
+            data-live={!!live || undefined}
             onChange={(e) => setText(e.target.value)}
             onKeyDown={onKey}
             onPaste={(e) => {
@@ -612,7 +556,7 @@ export function Agent() {
             maxLength={2000}
             disabled={running || listening}
           />
-          <VoiceInput disabled={running || busy} onBusy={setListening} onText={phrase => {
+          <VoiceInput disabled={running || busy} onBusy={setListening} onLive={setLive} onText={phrase => {
             const next = [text.trimEnd(), phrase].filter(Boolean).join(' ');
             if (next.length > 2000) return toast('That would exceed 2,000 characters. Shorten the task and try again.', 'error');
             setText(next);
@@ -647,7 +591,7 @@ export function Agent() {
             title="Attach examples: pictures or text files that show what you want. You can also paste or drop them here."
             aria-label="Attach examples"
           >
-            <IconClip /> Attach
+            <IconClip />
           </button>
           <input
             ref={listInput}
@@ -671,34 +615,22 @@ export function Agent() {
             aria-label="Task list upload"
             aria-pressed={!!draft}
           >
-            <IconList /> Task list
+            <IconList />
           </button>
           {!draft && text.trim() && <button type="button" className="attach-btn pin-btn" aria-pressed={pinned} disabled={pinBusy || listening || running}
             title="Save this task’s text on this PC" onClick={() => void togglePin()}>
             <IconPin /> {pinned ? 'Unpin' : 'Pin'}
           </button>}
+          <span className="composer-sep" aria-hidden="true" />
+          <ModelMenu brains={brains} value={chosen} disabled={running} />
+          <AppStrip value={hwnd} onChange={setHwnd} paused={running} background={mode === 'background'} />
           <div className="composer-actions">
             <button type="submit" className="btn btn-primary composer-go" disabled={(draft ? !ready : !text.trim()) || busy || running || listening || !agent.available}>
-              {draft ? <IconList /> : <IconPlay />} {busy ? 'Starting…' : draft ? `${mode === 'watch' ? 'Show' : 'Do'} all ${ready}` : mode === 'ask' ? 'Ask Pipdo' : mode === 'watch' ? 'Preview' : 'Start'}
+              {draft ? <IconList /> : <IconPlay />} {busy ? 'Starting…' : draft ? `${mode === 'watch' ? 'Show' : 'Do'} all ${ready}` : mode === 'ask' ? 'Ask' : mode === 'watch' ? 'Show me' : 'Start'}
               <kbd>Enter</kbd>
             </button>
           </div>
         </div>
-        <div className="composer-tools">
-          <BrainPicker brains={brains} value={chosen} onChange={setBrain} disabled={running} />
-          <AppStrip value={hwnd} onChange={setHwnd} paused={running} />
-          <button type="button" className="task-options" aria-expanded={settings} onClick={() => setSettings(!settings)}>
-            <IconTune /> Settings
-          </button>
-        </div>
-        {settings && <div className="composer-settings">
-          {current ? <ModelEffort id={current.id} name={current.name} s={current} disabled={running} onSaved={() => void refreshAgent()} /> : null}
-          {agent.shortcut && <QuickShortcut key={agent.shortcut} current={agent.shortcut} active={agent.quickKey} />}
-          <label className="speak-toggle" title="Read the agent’s questions aloud with the Windows voice">
-            <input type="checkbox" checked={speak} onChange={(e) => toggleSpeak(e.target.checked)} />
-            <IconSpeaker className="speak-icon" /> Read questions aloud
-          </label>
-        </div>}
       </form>
 
       {list ? (
@@ -715,7 +647,7 @@ export function Agent() {
         </details>
       ) : null}
 
-      {task ? <TaskSlip t={task} onAgain={(m) => void start(task.task, m)} /> : null}
+      {task ? <TaskSlip t={task} onAgain={(m) => void (task.routine && m === task.mode ? runRoutine(task.routine.id) : start(task.task, m))} /> : null}
 
       {!running && !draft && mode !== 'ask' && (
         <section className="quick-section" aria-labelledby="quick-title">
@@ -729,6 +661,8 @@ export function Agent() {
           </div>
         </section>
       )}
+
+      {!draft && <RoutineStrip busy={running || listening} />}
 
       <RecentTasks
         list={agent.recent.filter((r) => r.id !== task?.id)}

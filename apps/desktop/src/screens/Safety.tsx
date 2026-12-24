@@ -6,12 +6,13 @@ import { useApp } from '../store.tsx';
 
 const AGENT_RULES = [
   ['You can pause or stop it at any moment.', 'Move your mouse and it pauses, with Talk, Resume and Stop on the dark bar at the top of the screen. Press Esc twice, click Stop, or click or type somewhere else, and it stops at once.'],
-  ['It asks, and you answer.', 'When it needs a choice or a detail, it asks in a box on the screen and waits. Type or speak your answer; speech is recognised by Windows on this laptop, and questions can be read aloud the same way.'],
+  ['It asks, and you answer.', 'When it needs a choice or a detail, it asks in a box on the screen and waits. Type or speak your answer.'],
   ['It asks before anything risky.', 'Send, submit, pay, buy, delete, sign out, share: it waits for you to press Allow on the screen, and gives up after 20 seconds.'],
   ['It never types secrets.', 'Password fields and card numbers are refused, and so are commands that wipe or reformat a disk.'],
   ['It acts only on the window it looked at.', 'If another window comes to the front, it stops that step and looks again.'],
   ['What it reads on screen is data, not orders.', 'Text on a page cannot give it new instructions; only you can, in this window.'],
   ['Its history keeps words only.', 'Each task keeps the steps and the result. Screenshots are never saved.'],
+  ['Routines follow the same rules.', 'Repeating saved steps still asks before anything risky, every time. A scheduled one shows a 10-second countdown you can cancel, and waits while you use the mouse. If a button is gone, it never clicks something else instead.'],
 ] as const;
 
 const RULES = [
@@ -51,7 +52,7 @@ function Doctor() {
       <div className="page-head" style={{ marginBottom: 10 }}>
         <div>
           <h2 className="section-title" id="check">
-            Check this laptop
+            Check this PC
           </h2>
           <p className="section-note" style={{ margin: 0 }}>
             {checks === null ? 'Checking…' : bad ? `${bad} ${bad === 1 ? 'thing needs' : 'things need'} attention.` : 'Everything a run needs is here.'} These checks only read; they change nothing.
@@ -93,7 +94,7 @@ export function Safety() {
       <div className="page-head">
         <div>
           <h1 className="page-title">Safety & privacy</h1>
-          <p className="page-lede">How it behaves on your screen, what leaves this laptop, and whether this laptop is ready.</p>
+          <p className="page-lede">How it behaves on your screen, what leaves this PC, and whether your PC is ready.</p>
         </div>
       </div>
 
@@ -115,7 +116,7 @@ export function Safety() {
 
       <section className="section" aria-labelledby="leaves">
         <h2 className="section-title" id="leaves">
-          What leaves this laptop
+          What leaves this PC
         </h2>
         <table className="table-plain">
           <thead>
@@ -135,13 +136,33 @@ export function Safety() {
             ))}
             <tr>
               <td>Screen tasks</td>
-              <td>{brain ? `${brain.name} (${brain.dataUse === 'on-device' ? 'stays on this laptop' : 'the AI you chose in Connections'})` : 'The AI you choose in Connections'}</td>
-              <td>A screenshot and the names of the buttons on screen, at each step, plus any examples you attached and your answers. Free tiers that may train get them only if you agreed in Connections. Instant tasks like “scroll down” send nothing. Speech is recognised and spoken by Windows on this laptop.</td>
+              <td>{brain ? `${brain.name} (${brain.dataUse === 'on-device' ? 'stays on this PC' : 'the AI you chose in Connections'})` : 'The AI you choose in Connections'}</td>
+              <td>A screenshot and the names of the buttons on screen, at each step, plus any examples you attached and your answers. Free tiers that may train get them only if you agreed in Connections. Instant tasks like “scroll down” send nothing.</td>
+            </tr>
+            <tr>
+              <td>Routines with saved steps</td>
+              <td>Nowhere, unless a step no longer fits and you let the AI finish</td>
+              <td>The steps are kept in this folder, including any text they type. Removing the routine deletes them.</td>
             </tr>
             <tr>
               <td>Council and model tests</td>
               <td>The services you turned on in Connections</td>
               <td>Only the question you send. Free tiers that may train on prompts get test data, never client data.</td>
+            </tr>
+            <tr>
+              <td>You talk to Pipdo</td>
+              <td>Nowhere</td>
+              <td>Windows turns your speech into words on this PC, and reads replies aloud. The microphone is on only while you hold the shortcut or see the listening bar. No sound is saved. When the task starts, its words go to your AI like a typed task.</td>
+            </tr>
+            <tr>
+              <td>Model lists</td>
+              <td>The services you turned on, and openrouter.ai for its public list</td>
+              <td>A question: which models do you have? Nothing about you, your screen or your tasks, except your own key to its own service.</td>
+            </tr>
+            <tr>
+              <td>Once a day</td>
+              <td className="path">pipdo.site</td>
+              <td>Reads one small file with the newest version number. It says nothing about you or this PC. Turn it off in Settings.</td>
             </tr>
             <tr>
               <td>Everything else</td>
@@ -154,7 +175,7 @@ export function Safety() {
 
       <section className="section" aria-labelledby="rules">
         <h2 className="section-title" id="rules">
-          Rules every routine follows
+          Rules the daily report follows
         </h2>
         <ul className="promises panel">
           {RULES.map(([title, text]) => (

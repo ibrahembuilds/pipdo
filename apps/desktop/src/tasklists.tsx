@@ -74,6 +74,7 @@ const ITEM: Record<AgentListItem['state'], { line: string; text: string }> = {
   limit: { line: 'failed', text: 'step limit' },
   stopped: { line: 'skipped', text: 'stopped' },
   takeover: { line: 'skipped', text: 'you took over' },
+  mouse: { line: 'failed', text: 'needs the mouse' },
   skipped: { line: 'skipped', text: 'skipped' },
 };
 
@@ -128,7 +129,7 @@ export function ListSlip({ l, onRedo }: { l: AgentListView; onRedo: (tasks: stri
         <header className="slip-head">
           <p className="slip-kicker task-kicker">
             <IconList className="kicker-icon" /> Task list · {l.name}
-            {l.mode === 'watch' ? ' · Show me' : ''}
+            {l.mode === 'watch' ? ' · Show me' : l.mode === 'background' ? ' · In the background' : ''}
           </p>
           <h2 className="task-title">{title}</h2>
           {l.shared ? <p className="slip-meta">For every task: {l.shared}</p> : null}

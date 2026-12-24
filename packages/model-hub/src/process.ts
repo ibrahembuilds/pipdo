@@ -116,8 +116,19 @@ export interface Resolved {
   notes: string[];
 }
 
+/** Where the official installers put these tools. An app opened before the install still has the old PATH. */
+function installDirs(): string[] {
+  if (process.platform !== 'win32') return [];
+  const { APPDATA, LOCALAPPDATA, USERPROFILE } = process.env;
+  return [
+    ...(USERPROFILE ? [join(USERPROFILE, '.local', 'bin')] : []),
+    ...(LOCALAPPDATA ? [join(LOCALAPPDATA, 'Programs', 'OpenAI', 'Codex', 'bin'), join(LOCALAPPDATA, 'Microsoft', 'WinGet', 'Links')] : []),
+    ...(APPDATA ? [join(APPDATA, 'npm')] : []),
+  ];
+}
+
 function pathDirs(): string[] {
-  return (process.env.PATH ?? process.env.Path ?? '').split(delimiter).filter(Boolean);
+  return [...(process.env.PATH ?? process.env.Path ?? '').split(delimiter).filter(Boolean), ...installDirs()];
 }
 
 /**

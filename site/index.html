@@ -1,56 +1,506 @@
-<!DOCTYPE html>
-<html lang="en"><head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Pipdo — Your open-source desktop assistant</title>
-<meta name="description" content="Speak or type a task and let Pipdo click, type or guide you through Windows. Try the interactive demo and get the free desktop download.">
-<link rel="canonical" href="https://pipdo.site/"><meta name="theme-color" content="#b9e1fa">
-<meta property="og:title" content="Say it. Pipdo does it."><meta property="og:description" content="An open-source desktop assistant for Windows. Plus a screenshot companion for Mac and Linux.">
-<meta property="og:type" content="website"><meta property="og:image" content="https://pipdo.site/preview.png">
-<link rel="icon" href="mark.svg"><link rel="preload" href="archivo.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="style.css"><script src="app.js" defer></script></head>
-<body id="top"><main>
-<section class="scene">
-<img class="balloon" src="balloon.svg" alt="">
-<header><a class="brand" href="#top"><img src="mark.svg" alt="" width="42" height="42">Pipdo</a><nav aria-label="Primary"><a href="#how">How it works</a><a href="#downloads">Downloads</a><a href="#faq">FAQ</a></nav>
-<a class="star" href="https://github.com/ibrahembuilds/pipdo" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" aria-hidden="true"><path d="m12 2 3.1 6.4 7 .97-5.1 4.95 1.2 7-6.2-3.3-6.2 3.3 1.2-7-5.1-4.95 7-.97Z"/></svg> Star on GitHub</a></header>
-<div class="intro">
-<h1>Say it. <em>Pipdo does it.</em></h1>
-<p>Meet your open-source desktop assistant. Speak or type a task and watch Pipdo click, type, and guide you through Windows.</p>
-<div class="actions"><a class="button primary" href="https://github.com/ibrahembuilds/pipdo/releases/latest/download/Pipdo-Windows-x64.zip"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M1 3.8 10.3 2.5v9H1zm10.6-1.5L23 .7v10.8H11.6zM1 12.7h9.3v9L1 20.3zm10.6 0H23v10.8l-11.4-1.6z"/></svg>Download for Windows</a>
-<button class="button secondary" id="play"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4.6Q6 2 8.4 3.6l13 7Q23 12 21.4 13.4l-13 7Q6 22 6 19.4Z" fill="currentColor"/></svg><span>Play demo</span></button></div>
-<a class="other" href="#downloads">macOS &amp; Linux companion <span>↓</span></a></div>
-<div class="demo" aria-label="Simulated Pipdo example">
-<div class="command"><div class="command-top"><div class="small-brand"><img src="mark.svg" width="31" height="31" alt="">Pipdo</div>
-<div class="keys" aria-label="Default shortcut"><kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>Space</kbd></div></div>
-<div class="speech"><span class="mic"><svg viewBox="0 0 24 24" aria-hidden="true" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 11a7 7 0 0 0 14 0m-7 7v4"/></svg></span><span id="prompt">Open Notepad and make a packing list for Lisbon.</span></div>
-<div class="bar"><div class="modes" role="group" aria-label="Choose a demo"><button aria-pressed="true" data-mode="0"><svg viewBox="0 0 24 24"><path d="M3 3l18 7-9 2-2 9zM13 13l7 7"/></svg>Do it</button><button aria-pressed="false" data-mode="1"><svg viewBox="0 0 24 24"><path d="M1 12Q12-5 23 12Q12 29 1 12Z"/><circle cx="12" cy="12" r="3"/></svg>Show me</button><button aria-pressed="false" data-mode="2"><svg viewBox="0 0 24 24"><path d="M4 17Q-3 2 12 2C26 2 25 22 11 21l-8 1zM9 9a3 3 0 1 1 4 3l-1 2m0 3h.1"/></svg>Ask</button></div>
-<button class="start" id="start" aria-label="Run demo"><svg viewBox="0 0 24 24"><path d="M12 20V4m-7 7 7-7 7 7"/></svg></button></div></div>
-<div class="paper"><div class="paperhead"><span class="notebook"></span>Lisbon.txt — Notepad <span class="dots">−　□　×</span></div><div class="menu"><span id="file">File</span>　 Edit　 View</div>
-<div class="paperbody"><div id="typed">Packing list for Lisbon
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Pipdo – Free AI Computer Use Agent for Windows</title>
+  <meta name="description" content="Control Windows with your voice or keyboard using Pipdo, a free, open-source desktop AI assistant. Download the app, try a local task and learn how to sign in.">
+  <link rel="canonical" href="https://pipdo.site/">
+  <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
+  <meta name="theme-color" content="#fcfbf9">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Pipdo">
+  <meta property="og:url" content="https://pipdo.site/">
+  <meta property="og:title" content="Pipdo – Free AI Computer Use Agent for Windows">
+  <meta property="og:description" content="Control Windows with your voice or keyboard using Pipdo, a free, open-source desktop AI assistant. Download the app, try a local task and learn how to sign in.">
+  <meta property="og:image" content="https://pipdo.site/preview.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Pipdo filling in an expense form on Windows">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="mark.svg">
+  <link rel="preload" href="archivo.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="clouds.webp" as="image">
+  <link rel="stylesheet" href="style.css">
+  <script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebSite",
+      "name": "Pipdo",
+      "url": "https://pipdo.site/"
+    },
+    {
+      "@type": "SoftwareApplication",
+      "name": "Pipdo",
+      "url": "https://pipdo.site/",
+      "description": "Control Windows with your voice or keyboard using Pipdo, a free, open-source desktop AI assistant. Download the app, try a local task and learn how to sign in.",
+      "operatingSystem": "Windows x64",
+      "applicationCategory": "UtilitiesApplication",
+      "downloadUrl": "https://pipdo.site/downloads/Pipdo-Setup-x64.exe",
+      "license": "https://github.com/ibrahembuilds/pipdo/blob/main/LICENSE",
+      "sameAs": "https://github.com/ibrahembuilds/pipdo",
+      "screenshot": "https://pipdo.site/preview.png",
+      "image": "https://pipdo.site/preview.png",
+      "offers": {
+        "@type": "Offer",
+        "price": "0",
+        "priceCurrency": "USD"
+      },
+      "featureList": [
+        "Voice and keyboard input",
+        "Screen guidance",
+        "Desktop control",
+        "Local commands",
+        "Task lists"
+      ]
+    }
+  ]
+}
+  </script>
+  <script src="download.js" defer></script>
+  <script src="app.js" defer></script>
+</head>
+<body id="top">
+<a href="#main" class="skip">Skip to content</a>
+<header>
+  <a class="brand" href="#top"><img src="mark.svg" width="42" height="42" alt="">Pipdo</a>
+  <nav aria-label="Primary" id="navigation">
+    <a href="#how">How it works</a>
+    <a href="#uses">Demos</a>
+    <a href="#why">Why Pipdo?</a>
+    <a href="#compare">Compare</a>
+    <a href="#faq">FAQ</a>
+    <a href="#install">Install</a>
+    <a href="#sign-in">Sign in</a>
+  </nav>
+  <a class="github" href="https://github.com/ibrahembuilds/pipdo"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m12 2 3.1 6.4 7 .97-5.1 4.95 1.2 7-6.2-3.3-6.2 3.3 1.2-7-5.1-4.95 7-.97Z"/></svg> Star<span> on GitHub</span></a>
+  <a class="button primary top-download" data-download="auto" href="downloads/Pipdo-Setup-x64.exe" download><svg aria-hidden="true" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M1 3.8 10.3 2.5v9H1zm10.6-1.5L23 .7v10.8H11.6zM1 12.7h9.3v9L1 20.3zm10.6 0H23v10.8l-11.4-1.6z"/></svg> Download<span> for Windows</span></a>
+  <button id="menu" aria-label="Menu" aria-controls="navigation" aria-expanded="false" hidden><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button>
+</header>
+<main id="main">
+<section class="scene" aria-labelledby="tagline">
+  <div class="sky" aria-hidden="true">
+    <div class="mist far"></div>
+    <div class="mist near"></div>
+  </div>
+  <button class="motion-toggle" hidden aria-label="Pause animations" title="Pause animations">
+    <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" stroke-width="4"/></svg>
+    <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 4l14 8-14 8Z" fill="currentColor"/></svg>
+  </button>
+  <div class="hero">
+    <div class="mascot" aria-hidden="true">
+      <svg viewBox="0 0 152 90"><path d="M4 4 Q40 78 148 84" stroke-dasharray="0 10" stroke-width="5"/></svg>
+      <img src="pipdo-flying.webp" alt="" fetchpriority="high">
+    </div>
+    <h1 id="tagline">Say it. Pipdo does it.</h1>
+    <p>A free, open-source AI agent for Windows. Tell Pipdo what you need and watch it click, type, and scroll through your apps.</p>
+    <a class="button primary" data-download="auto" href="downloads/Pipdo-Setup-x64.exe" download><svg aria-hidden="true" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M1 3.8 10.3 2.5v9H1zm10.6-1.5L23 .7v10.8H11.6zM1 12.7h9.3v9L1 20.3zm10.6 0H23v10.8l-11.4-1.6z"/></svg> <span class="dl-label">Download for Windows</span></a>
+    <p class="hero-note" data-download-note>Free, 30 MB, for 64-bit Windows. No account needed to try it. For bigger tasks, use your own Claude or ChatGPT plan, or a model on your PC.</p>
+  </div>
+  <section id="demo" class="demo" aria-label="Pipdo demo: one task, four ways to run it">
+    <div class="deskbar">
+      <svg aria-hidden="true" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M1 3.8 10.3 2.5v9H1zm10.6-1.5L23 .7v10.8H11.6zM1 12.7h9.3v9L1 20.3zm10.6 0H23v10.8l-11.4-1.6z"/></svg> <strong>Windows</strong>
+      <span class="desk-title">Expenses</span>
+      <span class="desk-end"><img src="mark.svg" width="18" height="18" alt=""> Pipdo demo</span>
+      <span class="clock">9:41 AM</span>
+    </div>
+    <div class="desktop">
+      <div class="work">
+        <div class="win receipt-win" aria-hidden="true">
+          <div class="win-bar"><span class="app-ico photos"></span>receipt-dec-18.jpg<span class="win-app">Photos</span><span class="wc" aria-hidden="true"><i></i><i></i><i></i></span></div>
+          <div class="receipt">
+            <b>HARBOR &amp; PINE CAFÉ</b>
+            <small>41 Mill Road · Dec 18, 2026 · 8:52 AM</small>
+            <p><span>2 × Latte</span><span>12.50</span></p>
+            <p><span>Avocado toast</span><span>14.00</span></p>
+            <p><span>Granola bowl</span><span>11.75</span></p>
+            <p><span>Cold brew</span><span>5.25</span></p>
+            <p class="r-sub"><span>Tax</span><span>4.70</span></p>
+            <p class="r-total" data-r="total"><span>TOTAL</span><span>$48.20</span></p>
+            <small>VISA ···· 4417 · Thank you!</small>
+          </div>
+        </div>
+        <div class="win form-win">
+          <div class="win-bar"><span class="app-ico exp"></span>New expense<span class="win-app">Expenses</span><span class="wc" aria-hidden="true"><i></i><i></i><i></i></span></div>
+          <form class="xform" onsubmit="return false" aria-label="Pretend expense form">
+            <label data-f="date"><span>Date</span><i class="xin" data-v="Dec 18, 2026"></i></label>
+            <label data-f="merchant"><span>Merchant</span><i class="xin" data-v="Harbor &amp; Pine Café"></i></label>
+            <label data-f="category"><span>Category</span><i class="xin xsel" data-v="Meals"></i></label>
+            <label data-f="amount"><span>Amount</span><i class="xin" data-v="48.20"></i></label>
+            <label data-f="notes" class="wide"><span>Notes</span><i class="xin" data-v="Coffee with Maya, design review"></i></label>
+            <div class="xactions"><span class="xbtn">Save draft</span><span class="xbtn primary-x" data-f="submit">Submit</span></div>
+          </form>
+        </div>
+        <div class="agent-pointer" hidden aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 3l15 7-6.5 2L10 19Z"/></svg><span></span></div>
+        <div class="your-pointer" hidden aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 3l15 7-6.5 2L10 19Z"/></svg><span>Your pointer stays free</span></div>
+      </div>
+      <div class="quick">
+        <div class="quick-head"><img src="mark.svg" width="24" height="24" alt=""> Pipdo <span id="state">Ready</span></div>
+        <div class="prompt"><span id="prompt">Fill in the expense report from this receipt.</span></div>
+        <div class="modes" role="group" aria-label="How Pipdo runs the task">
+          <button data-mode="background" aria-pressed="false">Background</button>
+          <button data-mode="drive" aria-pressed="true">With the mouse</button>
+          <button data-mode="watch" aria-pressed="false">Show me</button>
+          <button data-mode="ask" aria-pressed="false">Ask</button>
+        </div>
+        <p id="hint">Moves the pointer and types, so you can watch.</p>
+        <div class="live">
+          <div class="live-head"><b id="status" role="status">Ready to start</b><span id="timer" class="mono">0:00</span></div>
+          <ol id="steps"></ol>
+          <p id="answer" hidden></p>
+          <div class="controls">
+            <button id="play" class="ctl go-ctl"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M7 4.5v15l12.5-7.5Z" fill="currentColor" stroke="none"/></svg><span>Start</span></button>
+            <button id="pause" class="ctl" hidden><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="6.5" y="5" width="4" height="14" rx="1.2" fill="currentColor" stroke="none"/><rect x="13.5" y="5" width="4" height="14" rx="1.2" fill="currentColor" stroke="none"/></svg><span>Pause</span></button>
+            <button id="stop" class="ctl stop-ctl" hidden><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor" stroke="none"/></svg><span>Stop</span></button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+</section>
+<section class="models" aria-labelledby="models-heading">
+  <h2 id="models-heading">Works with the AI you choose</h2>
+  <div class="marquee"><div class="logo-track"><a href="#sign-in"><img src="claude-color.svg" width="34" height="34" alt="">Claude</a><a href="#sign-in"><img src="codex-color.svg" width="34" height="34" alt="">Codex</a><a href="#sign-in"><img src="gemini-color.svg" width="34" height="34" alt="">Gemini</a><a href="#sign-in"><img src="openrouter.svg" width="34" height="34" alt="">OpenRouter</a><a href="#sign-in"><img src="ollama.svg" width="34" height="34" alt="">Ollama</a><a href="#sign-in"><img src="lmstudio.svg" width="34" height="34" alt="">LM Studio</a><span class="dup" aria-hidden="true"><a href="#sign-in" tabindex="-1"><img src="claude-color.svg" width="34" height="34" alt="">Claude</a><a href="#sign-in" tabindex="-1"><img src="codex-color.svg" width="34" height="34" alt="">Codex</a><a href="#sign-in" tabindex="-1"><img src="gemini-color.svg" width="34" height="34" alt="">Gemini</a><a href="#sign-in" tabindex="-1"><img src="openrouter.svg" width="34" height="34" alt="">OpenRouter</a><a href="#sign-in" tabindex="-1"><img src="ollama.svg" width="34" height="34" alt="">Ollama</a><a href="#sign-in" tabindex="-1"><img src="lmstudio.svg" width="34" height="34" alt="">LM Studio</a></span></div></div>
+</section>
+<section class="wrap section story" id="uses" aria-labelledby="story-title">
+  <div class="label">See it work</div>
+  <h2 id="story-title">Three jobs, <em>done while you watch.</em></h2>
+  <p class="story-lede">Scroll to play each one. Every demo is a pretend screen: no real files or accounts.</p>
+  <div class="story-grid">
+    <div class="stage" data-scene="0" aria-hidden="true">
+      <div class="scene-desk">
+        <div class="win app-win">
+          <div class="win-bar"><span class="ic fold"></span>Desktop<span class="wc"><i></i><i></i><i></i></span></div>
+          <div class="ex-tools"><span class="ex-btn">New</span><span class="ex-btn">Sort</span><span class="ex-btn">View</span><span class="ex-path">This PC › Desktop</span><span class="ex-search">Search Desktop</span></div>
+          <div class="ex-body">
+            <ul class="ex-nav"><li><span class="ic home"></span>Home</li><li class="on"><span class="ic desk"></span>Desktop</li><li><span class="ic fold"></span>Documents</li><li><span class="ic fold"></span>Pictures</li><li><span class="ic fold"></span>Videos</li><li><span class="ic fold"></span>Downloads</li></ul>
+            <div class="ex-list">
+              <div class="ex-row ex-head"><span>Name</span><span>Date modified</span><span>Type</span><span>Size</span></div>
+              <div class="ex-row new" style="--d:.15s"><span><i class="ic fold"></i>Documents</span><span>12/21/2026 9:41 AM</span><span>File folder</span><span></span></div>
+              <div class="ex-row new" style="--d:.3s"><span><i class="ic fold"></i>Photos</span><span>12/21/2026 9:41 AM</span><span>File folder</span><span></span></div>
+              <div class="ex-row new" style="--d:.45s"><span><i class="ic fold"></i>Videos</span><span>12/21/2026 9:41 AM</span><span>File folder</span><span></span></div>
+              <div class="ex-row old" style="--d:.7s"><span><i class="ic img"></i>beach.jpg</span><span>8/14/2026 6:02 PM</span><span>JPG File</span><span>2,431 KB</span></div>
+              <div class="ex-row old" style="--d:.87s"><span><i class="ic pdf"></i>invoice-0423.pdf</span><span>11/3/2026 10:15 AM</span><span>PDF Document</span><span>184 KB</span></div>
+              <div class="ex-row old" style="--d:1.04s"><span><i class="ic vid"></i>trip-to-lisbon.mp4</span><span>9/2/2026 8:47 PM</span><span>MP4 Video</span><span>1,104,212 KB</span></div>
+              <div class="ex-row old" style="--d:1.21s"><span><i class="ic img"></i>IMG_2041.jpg</span><span>10/9/2026 1:30 PM</span><span>JPG File</span><span>3,118 KB</span></div>
+              <div class="ex-row old" style="--d:1.38s"><span><i class="ic doc"></i>notes.docx</span><span>12/1/2026 4:11 PM</span><span>Word Document</span><span>22 KB</span></div>
+              <div class="ex-row old" style="--d:1.55s"><span><i class="ic xls"></i>budget-2027.xlsx</span><span>12/18/2026 9:05 AM</span><span>Spreadsheet</span><span>41 KB</span></div>
+              <div class="ex-row old" style="--d:1.72s"><span><i class="ic vid"></i>screen-recording.mov</span><span>12/20/2026 7:58 PM</span><span>MOV Video</span><span>312,540 KB</span></div>
+              <div class="ex-row old" style="--d:1.89s"><span><i class="ic img"></i>cat.png</span><span>7/27/2026 11:20 AM</span><span>PNG File</span><span>860 KB</span></div>
+            </div>
+          </div>
+          <div class="ex-status"><span class="n-before">8 items</span><span class="n-after">3 items</span></div>
+        </div>
+        <p class="desk-done"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.2 4.2L19 7"/></svg>8 files moved into 3 folders</p>
+      </div>
+      <div class="scene-video">
+        <div class="win app-win ed">
+          <div class="win-bar"><span class="ic vid"></span>launch.mp4 – Video Editor<span class="ed-export">Export</span><span class="wc"><i></i><i></i><i></i></span></div>
+          <div class="ed-top">
+            <div class="ed-media"><b>Your media</b><i style="--p:20%"></i><i style="--p:60%"></i><i style="--p:90%"></i></div>
+            <div class="ed-preview"><div class="frame"><span class="sub">Today we’re launching something new</span><span class="crop"></span></div><span class="ed-tc mono">00:00:12;04</span></div>
+          </div>
+          <div class="ed-timeline">
+            <div class="ruler"><span>0:00</span><span>0:15</span><span>0:30</span><span>0:45</span><span>1:00</span></div>
+            <div class="lanes">
+              <span class="seg" style="--w:22;--p:10%"><i class="v"></i><i class="a"></i></span>
+              <span class="ed-gap"><b>1.8s</b></span>
+              <span class="seg" style="--w:16;--p:40%"><i class="v"></i><i class="a"></i></span>
+              <span class="ed-gap"><b>2.4s</b></span>
+              <span class="seg" style="--w:26;--p:65%"><i class="v"></i><i class="a"></i></span>
+              <span class="ed-gap"><b>1.2s</b></span>
+              <span class="seg" style="--w:18;--p:85%"><i class="v"></i><i class="a"></i></span>
+              <i class="playhead"></i>
+            </div>
+          </div>
+          <div class="ed-progress"><span>Exporting 1080 × 1920</span><i></i></div>
+        </div>
+        <div class="export"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.2 4.2L19 7"/></svg> Saved launch-short.mp4 · 0:42 · 9:16</div>
+      </div>
+      <div class="scene-play">
+        <div class="win app-win br">
+          <div class="br-tabs"><span class="br-tab"><i></i><span class="t1">New tab</span><span class="t2">excel pivot tables for beginners – Search</span></span><span class="wc"><i></i><i></i><i></i></span></div>
+          <div class="br-bar"><span class="br-nav">‹ › ↻</span><span class="omni"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg><span class="typed">excel pivot tables for beginners</span></span></div>
+          <div class="br-page">
+            <div class="sr-tabs"><span>All</span><span class="on">Videos</span><span>Images</span><span>News</span></div>
+            <ul class="results">
+              <li><i class="sheet"><em>4:12</em></i><span><b>Pivot Tables in 4 Minutes (Beginner Friendly)</b><small>Spreadsheet Basics · 1.2M views · 2 years ago</small></span></li>
+              <li><i class="sheet s2"><em>48:30</em></i><span><b>Excel Pivot Tables – Full Course</b><small>Office Skills Lab · 890K views · 1 year ago</small></span></li>
+              <li><i class="sheet s3"><em>6:05</em></i><span><b>Pivot tables explained simply</b><small>Dana Teaches Data · 310K views · 8 months ago</small></span></li>
+            </ul>
+          </div>
+          <div class="player">
+            <div class="screen"><span class="pv-sheet"><span class="pv-h"><b>Row Labels</b><b>Sum of Sales</b></span><span><i>East</i><i>15,230</i></span><span><i>North</i><i>12,400</i></span><span><i>South</i><i>9,870</i></span><span><i>West</i><i>8,410</i></span><span class="pv-t"><b>Grand Total</b><b>45,910</b></span></span><span class="pv-pane"><b>PivotTable Fields</b><span>☑ Region</span><span>☑ Sales</span><span>☐ Month</span></span></div>
+            <div class="ctrls"><span>❚❚</span><span class="mono">0:03 / 4:12</span><span class="bar"><i></i></span><span>CC</span><span>⚙</span></div>
+            <b>Pivot Tables in 4 Minutes (Beginner Friendly)</b>
+          </div>
+        </div>
+      </div>
+      <div class="stage-bar"><img src="mark.svg" width="18" height="18" alt=""><span class="stage-task">Organize my desktop</span><span class="stage-state">Working</span></div>
+      <svg class="cursor" viewBox="0 0 24 24"><path d="M4 3l15 7-6.5 2L10 19Z" fill="currentColor" stroke="white" stroke-width="1.4"/></svg>
+    </div>
+    <ol class="chapters">
+      <li class="chapter" data-step="0" aria-current="step">
+        <span class="badge">⭐ Most loved</span>
+        <h3>Organize my desktop</h3>
+        <p>Messy files move into tidy folders on their own: photos with photos, documents with documents, videos with videos.</p>
+        <q>Sort everything on my desktop into folders by type.</q>
+      </li>
+      <li class="chapter" data-step="1">
+        <span class="badge">Video</span>
+        <h3>Edit my video</h3>
+        <p>Pipdo trims the clips, cuts out the long pauses and exports a vertical Short, ready to post.</p>
+        <q>Remove the long pauses from launch.mp4 and export a 9:16 Short.</q>
+      </li>
+      <li class="chapter" data-step="2">
+        <span class="badge">Watch</span>
+        <h3>Find and play a video</h3>
+        <p>Say what you want to learn. Pipdo searches, picks a short beginner video and starts playing it.</p>
+        <q>Find a beginner video on Excel pivot tables under five minutes and play it.</q>
+      </li>
+    </ol>
+  </div>
+  <p class="caption">Real tasks use a <a href="#sign-in">screen-capable model</a> and the apps on your PC. Check the results before you share them.</p>
+</section>
 
-☐ Passport
-☐ Walking shoes
-☐ Phone charger</div><div id="answer" hidden></div></div></div>
-<div id="result" role="status" aria-live="polite">Example · Select a mode to try it</div>
-</div></section>
-<section class="wrap" id="how">
-<h2>One shortcut. Three ways to help.</h2>
-<div class="guide"><div class="examples">
-<button data-mode="0" aria-pressed="true"><b>Do it</b><span>Say “Make a packing list in Notepad.” Pipdo opens the app and types the list.</span></button>
-<button data-mode="1" aria-pressed="false"><b>Show me</b><span>Ask where to save the file. Pipdo points to the next control and leaves the click to you.</span></button>
-<button data-mode="2" aria-pressed="false"><b>Ask</b><span>Ask what’s missing from your list. Get an answer about what’s visible, without changing the document.</span></button>
+<section class="wrap section split why" id="why" aria-labelledby="why-title">
+  <div>
+    <h2 id="why-title">Why choose <em>Pipdo?</em></h2>
+    <p>Choose Pipdo if you want to control Windows in plain English and decide which AI sees your screen. You can try it for free, then connect a model you already use.</p>
+    <a class="compare-link" href="skydive-alternative.html#which">See which tool fits your work <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 18 18 6M7 6h11v11" /></svg></a>
+  </div>
+  <ul class="benefits">
+    <li><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="2.5" /> <path d="M3.5 9h17" /></svg><div><h3>Start without an account</h3>
+      <p>Try “Open Calculator” or “Open File Explorer.” Pipdo runs these commands on your PC without a screenshot or an AI call.</p></div></li>
+    <li><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M9 3.5V8M15 3.5V8" /> <path d="M6.5 8h11v3a5.5 5.5 0 0 1-11 0Z" /> <path d="M12 16.5v4" /></svg><div><h3>Choose where your AI runs</h3>
+      <p>Use a local vision model to process screenshots on your PC, or connect a supported provider. The app is free. Cloud services may charge separately.</p></div></li>
+    <li><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z" /> <circle cx="12" cy="12" r="2.8" /></svg><div><h3>Decide who clicks</h3>
+      <p>Learning a new app? Pick <strong>Show me</strong> to see where to click. Ready to hand over the steps? Choose <strong>With the mouse</strong>, and move your own mouse whenever you want it to pause.</p></div></li>
+  </ul>
+</section>
+
+<div class="tint">
+  <section class="wrap section how-live" id="how" aria-labelledby="how-title">
+    <div class="how-track">
+      <div class="how-sticky">
+        <div class="how-copy">
+          <div class="label">How to use Pipdo</div>
+          <h2 id="how-title">One task, <em>four ways to run it.</em></h2>
+          <ol class="how-steps">
+            <li data-i="0"><b>Type or say the task</b><span>Write it on Home, or hold <kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>Space</kbd> in any app and say it.</span></li>
+            <li data-i="1"><b>Pick how it runs</b><span><span class="ways"><button type="button" data-try="background">Background</button><button type="button" data-try="drive">With the mouse</button><button type="button" data-try="watch">Show me</button><button type="button" data-try="ask">Ask</button></span>Tap a way to try it in the demo at the top.</span></li>
+            <li data-i="2"><b>Pause, continue or stop</b><span>Press <strong>Pause</strong> to look, <strong>Continue</strong> to go on. <kbd>Esc</kbd> <kbd>Esc</kbd> stops it.</span></li>
+            <li data-i="3"><b>See what it did</b><span>Every step is listed, so you can check the result.</span></li>
+          </ol>
+        </div>
+        <figure class="app-copy">
+          <div class="ac-win" aria-hidden="true">
+            <div class="ac-title"><img src="mark.svg" width="14" height="14" alt="">Pipdo<span class="wc"><i></i><i></i><i></i></span></div>
+            <div class="ac-body">
+              <div class="ac-side">
+                <div class="ac-brand"><img src="mark.svg" width="22" height="22" alt="">Pipdo</div>
+                <span class="on"><i class="ac-i"></i>Home</span><span><i class="ac-i"></i>Routines</span><span><i class="ac-i"></i>Connections</span><span><i class="ac-i"></i>Safety &amp; privacy</span>
+                <div class="ac-foot"><span><kbd>Esc</kbd><kbd>Esc</kbd> Stop anytime</span><span>Tasks today <b class="ac-count">2</b></span></div>
+              </div>
+              <div class="ac-main">
+                <h3>What should Pipdo do?</h3>
+                <div class="ac-composer">
+                  <div class="ac-input"><span class="ac-typed"></span><span class="ac-caret"></span><span class="ac-ph">What would you like Pipdo to do?</span></div>
+                  <div class="ac-bar"><i class="ac-ico"></i><i class="ac-ico"></i><span class="ac-sep"></span><span class="ac-chip">Claude Code</span><span class="ac-chip ac-app">Top window · File Explorer</span><span class="ac-go">Start</span></div>
+                </div>
+                <div class="ac-modes"><span data-m="background">Background</span><span data-m="drive">With the mouse</span><span data-m="watch">Show me</span><span data-m="ask">Ask</span></div>
+                <p class="ac-note"></p>
+                <div class="ac-card">
+                  <div class="ac-head"><b>Rename the photos in Downloads by the date they were taken</b><span class="ac-stamp"></span></div>
+                  <ol class="ac-steps"><li>Open Downloads in File Explorer</li><li>Read the date taken of 12 photos</li><li>Rename photos</li><li>Check the new names</li></ol>
+                  <div class="ac-ctl"><span class="ac-pause">Pause</span><span class="ac-stop">Stop</span></div>
+                  <p class="ac-out">12 photos renamed, from <b>2026-08-14 Lisbon 01.jpg</b> to <b>2026-08-19 Lisbon 12.jpg</b>. Your pointer was never used.</p>
+                </div>
+              </div>
+            </div>
+            <svg class="ac-pointer" viewBox="0 0 24 24"><path d="M4 3l15 7-6.5 2L10 19Z"/></svg>
+          </div>
+          <figcaption>Open the quick panel from any app with <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>Space</kbd>.</figcaption>
+        </figure>
+      </div>
+    </div>
+  </section>
 </div>
-<div class="preview"><img src="home.png" loading="lazy" width="1280" height="830" alt="Pipdo Home showing the three modes, task box, voice button and recent tasks"><a href="home.png" target="_blank" rel="noopener">Open full screenshot ↗</a></div></div></section>
-<section class="download" id="downloads"><div class="wrap">
-<h2>Get Pipdo</h2><p>Free and open source under the MIT license.</p>
-<div class="systems">
-<article><h3>Windows</h3><b>Full desktop app · x64</b><p>Voice, keyboard shortcuts, desktop actions, guidance and screen questions. Requires Microsoft Edge.</p><p>Extract the ZIP and open <strong>Pipdo.exe</strong>. This preview is unsigned.</p><a class="button primary" href="https://github.com/ibrahembuilds/pipdo/releases/latest/download/Pipdo-Windows-x64.zip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg> Windows ZIP · 41 MB</a></article>
-<article><h3>macOS</h3><b>Companion · Read-only</b><p>Get answers or step-by-step help from a screenshot you choose. Desktop control and voice are Windows-only.</p><p>Requires Python 3.9+ and Ollama with a local vision model. <a href="https://github.com/ibrahembuilds/pipdo/tree/main/companion">Setup guide ↗</a></p><a class="button secondary" href="https://github.com/ibrahembuilds/pipdo/releases/latest/download/Pipdo-Companion-macOS.zip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg> macOS ZIP</a></article><article><h3>Linux</h3><b>Companion · Read-only</b><p>Get answers or step-by-step help from a screenshot you choose. Desktop control and voice are Windows-only.</p><p>Requires Python 3.9+ and Ollama with a local vision model. <a href="https://github.com/ibrahembuilds/pipdo/tree/main/companion">Setup guide ↗</a></p><a class="button secondary" href="https://github.com/ibrahembuilds/pipdo/releases/latest/download/Pipdo-Companion-Linux.tar.gz"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg> Linux TAR.GZ</a></article>
-</div><a href="https://github.com/ibrahembuilds/pipdo/releases/latest">Release notes and checksums ↗</a></div></section>
-<section class="wrap faq" id="faq"><h2>Questions?</h2>
-<details><summary>Can I change the shortcut?</summary><p>Yes. While Pipdo is open on Windows, press Ctrl + Shift + Space from another app. To change it, open Home → Settings → Quick panel shortcut. Choose your combination and save it. Ctrl + M starts dictation in Pipdo.</p></details>
-<details><summary>Does Pipdo need a paid AI subscription?</summary><p>Simple commands like “Open Calculator” run locally without AI. For more complex tasks, connect a compatible model in Connections. You can run a local vision model or use a supported AI provider. Your provider may charge for use.</p></details>
-<details><summary>What can the AI see?</summary><p>For screen tasks, your chosen AI can receive screenshots, window details, task text and attachments. Close sensitive content first. Use a local model to keep inference on your computer. The companion only reads images you select.</p></details>
-<details><summary>How do I stop a task?</summary><p>Move the mouse to pause. Press Esc twice to stop. Pipdo checks for sensitive actions, but AI can make mistakes. Supervise tasks and review requests before approving.</p></details>
-<details><summary>Can I contribute?</summary><p>Yes. <a href="https://github.com/ibrahembuilds/pipdo">Explore the source code</a>, report an issue or submit a pull request on GitHub. You can also star the repository to help others find Pipdo.</p></details></section>
-</main><footer><a class="brand" href="#top"><img src="mark.svg" alt="" width="42" height="42">Pipdo</a><span>© 2026 Pipdo</span><a class="star" href="https://github.com/ibrahembuilds/pipdo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" aria-hidden="true"><path d="m12 2 3.1 6.4 7 .97-5.1 4.95 1.2 7-6.2-3.3-6.2 3.3 1.2-7-5.1-4.95 7-.97Z"/></svg> Star on GitHub</a></footer></body></html>
+
+<section class="wrap section setup roadmap" id="install" aria-labelledby="install-title">
+  <div class="label">Installation</div>
+  <h2 id="install-title">From download <em>to first task in 4 steps.</em></h2>
+  <p class="road-lede">You need a 64-bit Windows PC with Microsoft Edge. It takes about two minutes, and the first task needs no account.</p>
+  <ol class="road">
+    <li class="stop">
+      <span class="pin">1</span>
+      <h3>Download</h3>
+      <p>One click saves <strong>Pipdo-Setup-x64.exe</strong>, the Windows installer. It is free and includes everything it needs.</p>
+      <a class="button primary" data-download="windows" href="downloads/Pipdo-Setup-x64.exe" download><svg aria-hidden="true" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M1 3.8 10.3 2.5v9H1zm10.6-1.5L23 .7v10.8H11.6zM1 12.7h9.3v9L1 20.3zm10.6 0H23v10.8l-11.4-1.6z"/></svg> Download for Windows</a>
+      <small>Installer · 30 MB · <a href="downloads/SHA256SUMS.txt">checksums</a> · <a href="downloads/Pipdo-Windows-x64.zip" data-download="zip" download>portable ZIP</a></small>
+    </li>
+    <li class="stop">
+      <span class="pin">2</span>
+      <h3>Run the installer</h3>
+      <p>Open <strong>Pipdo-Setup-x64.exe</strong> and press <strong>Install</strong>. It installs just for you, needs no admin rights and adds Pipdo to the Start menu.</p>
+      <div class="mini-win" aria-hidden="true"><span><i class="exe"></i>Pipdo-Setup-x64.exe</span><span class="menu">Install</span><span><i class="zip"></i>Start › Pipdo</span></div>
+      <small>This early version isn’t signed yet, so Windows may say it protected your PC. Choose <strong>More info</strong> › <strong>Run anyway</strong>. <a href="#safe">Why, and how to check the file</a></small>
+    </li>
+    <li class="stop">
+      <span class="pin">3</span>
+      <h3>Try a first task</h3>
+      <p>On Home, type <strong>Open Calculator</strong> and press <kbd>Enter</kbd>. It runs on your PC with no AI and no account.</p>
+      <div class="mini-task" aria-hidden="true"><span>Open Calculator</span><b>Start</b></div>
+    </li>
+    <li class="stop">
+      <span class="pin">4</span>
+      <h3>Connect your AI</h3>
+      <p>For screen tasks, open <strong>Connections</strong> and sign in with your plan, run a model on your PC, or add a key.</p>
+      <div class="road-logos"><img src="claude-color.svg" width="26" height="26" alt="Claude" title="Claude"><img src="codex-color.svg" width="26" height="26" alt="Codex" title="Codex"><img src="gemini-color.svg" width="26" height="26" alt="Gemini" title="Gemini"><img src="openrouter.svg" width="26" height="26" alt="OpenRouter" title="OpenRouter"><img src="ollama.svg" width="26" height="26" alt="Ollama" title="Ollama"><img src="lmstudio.svg" width="26" height="26" alt="LM Studio" title="LM Studio"></div>
+      <small><a href="#sign-in">How to sign in</a></small>
+    </li>
+  </ol>
+  <div class="terminal-way">
+    <div>
+      <h3>Prefer the terminal?</h3>
+      <p>Run Pipdo from source with <a href="https://nodejs.org/">Node.js 26</a> and Git. Useful if you want to change the code.</p>
+    </div>
+    <div class="term-box">
+      <button type="button" class="copy" data-copy="#dev-steps">Copy</button>
+<pre id="dev-steps"><code>git clone https://github.com/ibrahembuilds/pipdo.git
+cd pipdo
+npm install
+npm run app:build
+npm run app</code></pre>
+    </div>
+  </div>
+</section>
+
+<section class="wrap section split setup" id="sign-in">
+  <div>
+    <div class="label">Connections</div>
+    <h2>How to sign in <em>to your provider.</em></h2>
+    <p>Pipdo has no separate login. To ask about your screen or run multi-step tasks, open <strong>Connections</strong> in the sidebar and choose one of these options.</p>
+    <p>After setup, click <strong>Check again</strong>. When the service shows <strong>Ready</strong>, select <strong>Test</strong>, then <strong>Use for the screen</strong>. Return to Home to start a task.</p>
+  </div>
+  <div class="connections">
+    <details open>
+      <summary><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M9 3.5V8M15 3.5V8" /> <path d="M6.5 8h11v3a5.5 5.5 0 0 1-11 0Z" /> <path d="M12 16.5v4" /></svg> Sign in with your plan</summary>
+      <p>In Connections, press <strong>Get Claude Code</strong> or <strong>Get Codex</strong> and install the official app. Back in Pipdo, press <strong>Check again</strong>, then <strong>Sign in</strong>, and finish in the window that opens. Pipdo never sees your password. Your plan’s limits apply.</p>
+    </details>
+    <details>
+      <summary><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="2.5" /> <path d="M3.5 9h17" /></svg> Run a model on this PC</summary>
+      <p>Start <a href="https://ollama.com/">Ollama</a> or the <a href="https://lmstudio.ai/">LM Studio</a> local server with a vision model that fits your hardware. For example, run <code>ollama pull qwen2.5vl</code> in Terminal. Under <strong>On this PC</strong>, enable Ollama and enter <code>qwen2.5vl</code> in both <strong>Model for questions</strong> and <strong>Model for the screen</strong>. Local inference avoids cloud API fees.</p>
+    </details>
+    <details>
+      <summary><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="8" cy="15" r="4" /> <path d="m11 12 8.5-8.5M16.5 6.5 19 9M14.5 8.5 16.5 10.5" /></svg> Connect with an API key</summary>
+      <p>Under <strong>API keys</strong>, enable Gemini or OpenRouter. Paste your provider key into the desktop app and select <strong>Save key</strong>. Review screenshot consent before enabling it. Only switch on <strong>Allow pay-per-use services</strong> if you accept your provider’s charges.</p>
+    </details>
+  </div>
+</section>
+<section class="navy" id="tasks">
+  <div class="wrap section split">
+    <div>
+      <div class="label">Repeat tasks</div>
+      <h2>Work through <em>a list.</em></h2>
+      <p>Use <strong>Attach</strong> to share an example with your model. To run several requests, choose <strong>Task list</strong> and import a text, Markdown, CSV, Word or Excel file. Put one task on each line or row.</p>
+      <p>Review the list, uncheck anything you want to skip and choose <strong>Do all</strong>. Pipdo does the tasks one after another, and one that can’t be done doesn’t stop the rest.</p>
+    </div>
+    <div class="queue">
+      <h3><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 6.5l1.5 1.5 2.5-3M4 12.5l1.5 1.5 2.5-3M4.5 18.5h2.5M11 6.5h9M11 12.5h9M11 18.5h9" /></svg> Task list</h3>
+      <ul>
+        <li><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 12.5l4.2 4.2L19 7" /></svg> Open the Downloads folder</li>
+        <li><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 12.5l4.2 4.2L19 7" /></svg> Find the latest campaign report</li>
+        <li><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 12.5l4.2 4.2L19 7" /></svg> Summarize the results in Notepad</li>
+      </ul>
+      <p>Move the mouse to pause. Press <kbd>Esc</kbd> twice to stop.</p>
+    </div>
+  </div>
+  <div class="wrap section split" id="routines">
+    <div>
+      <div class="label">Routines</div>
+      <h2>Do it once. <em>Repeat it.</em></h2>
+      <p>When a task is done, press <strong>Save as routine</strong>. Pipdo keeps the steps it took and can repeat them without using your AI plan. It finds each button by its name, so it doesn’t matter if the window moved.</p>
+      <p>Start a routine with one click, or choose the days and the time. Pipdo has to be open and the PC unlocked, and you get 10 seconds to skip it. If a button is gone, your AI can finish the job, or Pipdo stops and tells you which step.</p>
+    </div>
+    <div class="queue">
+      <h3><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 11V9.5A3.5 3.5 0 0 1 7.500 6H19M16 3l3 3-3 3M20 13v1.500a3.500 3.500 0 0 1-3.500 3.500H5M8 21l-3-3 3-3" /></svg> Export the orders</h3>
+      <ul>
+        <li><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 12.5l4.2 4.2L19 7" /></svg> Click “Export”</li>
+        <li><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 12.5l4.2 4.2L19 7" /></svg> Type “Orders” into “File name”</li>
+        <li><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 12.5l4.2 4.2L19 7" /></svg> Click “Save”</li>
+      </ul>
+      <p>Weekdays at 09:00. No AI used.</p>
+    </div>
+  </div>
+</section>
+<section class="wrap section comparison" id="compare">
+  <div class="label">Compare</div>
+  <h2>Pipdo, Freefall or Skydive?</h2>
+  <p>Choose Pipdo for an open-source Windows assistant with your choice of model. On a Mac, Freefall offers similar desktop control. If you already use ChatGPT, check whether your plan includes Skydive.</p>
+  <table aria-label="Compare desktop AI assistants">
+    <thead><tr><th scope="col">Feature</th><th scope="col">Pipdo</th><th scope="col"><a href="https://freefall.run/">Freefall</a></th><th scope="col"><a href="https://help.openai.com/en/articles/20001745-using-skydive-on-mac-and-windows">ChatGPT Skydive</a></th></tr></thead>
+    <tbody>
+      <tr><th scope="row">Desktop control</th><td data-product="Pipdo">Windows x64</td><td data-product="Freefall">macOS 14 or later</td><td data-product="ChatGPT Skydive">Windows and Mac</td></tr>
+      <tr><th scope="row">Cost</th><td data-product="Pipdo">Free app. Optional provider fees.</td><td data-product="Freefall">Free app. Optional provider fees.</td><td data-product="ChatGPT Skydive">Depends on plan and eligibility.</td></tr>
+      <tr><th scope="row">AI model</th><td data-product="Pipdo">Connect a provider or run a local vision model.</td><td data-product="Freefall">Use a provider key or a local model.</td><td data-product="ChatGPT Skydive">Use the AI built into ChatGPT.</td></tr>
+      <tr><th scope="row">Best fit</th><td data-product="Pipdo">Windows users who want local commands and a choice of AI.</td><td data-product="Freefall">Mac users who want an open-source voice assistant.</td><td data-product="ChatGPT Skydive">People who want desktop help inside ChatGPT.</td></tr>
+    </tbody>
+  </table>
+  <a href="skydive-alternative.html" class="compare-link">See the full comparison <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 18 18 6M7 6h11v11" /></svg></a>
+</section>
+<section class="wrap section split faq" id="faq">
+  <div><div class="label">FAQ</div><h2>Common <em>questions.</em></h2></div>
+  <div>
+    <details open><summary>Is Pipdo really free?</summary>
+      <p>Yes. Pipdo is free and open source under the <a href="https://github.com/ibrahembuilds/pipdo/blob/main/LICENSE">MIT license</a>. Simple commands run locally. For screen tasks, you can run a compatible vision model on your PC or connect a provider that may charge for usage.</p></details>
+    <details id="safe"><summary>Is it safe to install? Why does Windows show a warning?</summary>
+      <p>Windows warns about apps that aren’t signed with a paid certificate, and this early version isn’t signed yet. Download Pipdo only from pipdo.site. To check the file, run <code>Get-FileHash Pipdo-Setup-x64.exe</code> in PowerShell and compare the result with our <a href="downloads/SHA256SUMS.txt">checksums</a>. Pipdo installs only for your Windows account, needs no admin rights, and you can remove it in Settings › Apps.</p></details>
+    <details><summary>Does Pipdo work on Mac or Linux?</summary>
+      <p>Partly. The <a href="#downloads">Mac and Linux companion</a> reads a screenshot you choose and explains the next step. It can’t click, type or listen. Pipdo controls apps only on Windows.</p></details>
+    <details><summary>What is an AI computer use agent?</summary>
+      <p>A computer use agent like Pipdo can read what’s on your screen and operate apps with mouse and keyboard actions. Choose With the mouse or Background for actions, Show me for guidance or Ask for a read-only answer.</p></details>
+    <details><summary>Is Pipdo a free alternative to Skydive?</summary>
+      <p>Yes, for people who want desktop control on Windows and a choice of AI models. Pipdo is an independent open-source project. <a href="skydive-alternative.html">Compare Pipdo and ChatGPT Skydive</a> for costs, platforms and setup.</p></details>
+    <details id="safety"><summary>What can the AI see, and how do I stop it?</summary>
+      <p>Screen tasks can send screenshots, window details, text and attachments to your chosen model. Close sensitive windows first. Pipdo asks for approval before sensitive steps such as sending or deleting. Supervise the task and check each request. Move the mouse to pause, use Talk to change instructions or press Esc twice to stop.</p></details>
+    <details><summary>How do voice and keyboard shortcuts work?</summary>
+      <p>With Pipdo open, hold <strong>Ctrl + Shift + Space</strong> in any app, say what you want and let go. Your words appear as you speak, and you get two seconds to cancel. If Pipdo isn’t sure what it heard, it lets you check first. A quick tap opens a box to type in. While a task runs, hold the shortcut and say “pause”, “continue” or “stop”, or tell it what to change. Windows recognises your speech on your PC, so clear, short sentences work best and the language depends on your Windows speech setup. Change the keys in <strong>Settings</strong>.</p></details>
+    <details id="mcp"><summary>Can Claude Code or Codex send Pipdo a task?</summary>
+      <p>Yes. In Connections, turn on <strong>Let Claude Code and Codex use Pipdo</strong>, copy the command shown for your app and run it once in a terminal. Keep Pipdo open and review approvals on screen. It stays off until you turn it on. <a href="mcp-panel.png">View the setup panel</a>.</p></details>
+    <details><summary>Can I schedule tasks or run them in the background?</summary>
+      <p>Yes, both. Save a finished task as a <strong>routine</strong> and choose the days and the time. Pipdo has to be open and the PC unlocked; it can open by itself when you sign in to Windows. If the PC was off, the routine catches up within six hours. Tasks don’t run on a server. </p>
+      <p>Pick <strong>Background</strong> and Pipdo works inside one window while your pointer and keyboard stay yours, and you can pause, continue or stop any task. Some apps only answer to the mouse; Pipdo then offers <strong>Continue with the mouse</strong>.</p></details>
+  </div>
+</section>
+<section class="tint" id="downloads">
+  <div class="wrap section split">
+    <div>
+      <div class="label">Downloads</div>
+      <h2>Get <em>Pipdo.</em></h2>
+      <p>Install it, type “Open Calculator” and watch it work. Connect your AI when you want more.</p>
+      <a class="button primary" data-download="windows" href="downloads/Pipdo-Setup-x64.exe" download><svg aria-hidden="true" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M1 3.8 10.3 2.5v9H1zm10.6-1.5L23 .7v10.8H11.6zM1 12.7h9.3v9L1 20.3zm10.6 0H23v10.8l-11.4-1.6z"/></svg> Download for Windows</a>
+      <small>Free · 64-bit Windows · 30 MB · <a href="#install">Installation guide</a></small>
+    </div>
+    <div>
+      <h3>macOS &amp; Linux companion</h3>
+      <p>Get read-only guidance on a screenshot you choose. Desktop control and voice are Windows-only. Install Python 3.9+ and Ollama with a vision model. Extract the archive and run <code>python3 pipdo.py</code> in its folder. <a href="https://github.com/ibrahembuilds/pipdo/tree/main/companion">Setup guide</a></p>
+      <div class="platforms">
+        <a href="downloads/Pipdo-Companion-macOS.zip" data-download="mac" download>macOS ZIP <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3v16m-7-7 7 7 7-7"/></svg></a>
+        <a href="downloads/Pipdo-Companion-Linux.tar.gz" data-download="linux" download>Linux TAR.GZ <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3v16m-7-7 7 7 7-7"/></svg></a>
+      </div>
+    </div>
+  </div>
+</section>
+</main>
+<footer>
+  <a class="brand" href="#top"><img src="mark.svg" width="42" height="42" alt="">Pipdo</a>
+  <a href="#downloads">Downloads</a>
+  <a href="skydive-alternative.html">Pipdo vs. Skydive</a>
+  <a href="https://github.com/ibrahembuilds/pipdo/issues">Get help <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 18 18 6M7 6h11v11" /></svg></a>
+  <a href="https://github.com/ibrahembuilds/pipdo">GitHub <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 18 18 6M7 6h11v11" /></svg></a>
+</footer>
+</body>
+</html>

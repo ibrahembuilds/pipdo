@@ -1,16 +1,19 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import type { ActiveView, AgentListView, AgentMode, AgentTaskView, AgentView, FileKind, Overview, RunMode, RunView, ServerEvent, SignInView } from './api.ts';
+import type { ActiveView, AgentListView, AgentMode, AgentTaskView, AgentView, FileKind, Overview, RoutinesView, RoutineView, RunMode, RunView, ServerEvent, SignInView, UpdateView } from './api.ts';
 import { ApiError, get, post, subscribe } from './api.ts';
 import { money, reportDay } from './format.ts';
+import type { RoutineDraft } from './routines.tsx';
+import { voiceHeard } from './voice.tsx';
 
-export type Route = 'agent' | 'routines' | 'connections' | 'safety';
+export type Route = 'agent' | 'routines' | 'connections' | 'safety' | 'settings';
 
 export const ROUTES: Record<Route, string> = {
   agent: '/',
   routines: '/routines',
   connections: '/connections',
   safety: '/safety',
+  settings: '/settings',
 };
 
 /** Older addresses still land somewhere sensible. */
@@ -49,8 +52,6 @@ export interface TaskRequest {
   hwnd?: number | null;
   /** Pictures (data URLs) or texts that show what you want. */
   examples?: { name: string; kind: 'image' | 'text'; data: string }[];
-  /** Read its questions aloud. */
-  speak?: boolean;
 }
 
 export interface ListRequest extends Omit<TaskRequest, 'task'> {
@@ -69,12 +70,27 @@ interface AppState {
   /** Changes whenever a connection changed, so screens reload. */
   connVersion: number;
   refreshAgent: () => Promise<void>;
+  updates: UpdateView | null;
+  /** Check for a new version, hide the notice, or turn the daily check on or off. */
+  setUpdates: (body: object) => Promise<void>;
   startTask: (r: TaskRequest) => Promise<boolean>;
+  routines: RoutinesView | null;
+  /** The routine being written; it stays while you look at another screen. */
+  routineDraft: RoutineDraft | null;
+  setRoutineDraft: (d: RoutineDraft | null) => void;
+  /** Save a new routine (id null) or change one. quiet: no message for small switches. */
+  saveRoutine: (id: string | null, body: object, quiet?: boolean) => Promise<boolean>;
+  runRoutine: (id: string) => Promise<void>;
+  removeRoutine: (id: string) => Promise<boolean>;
+  /** Open Pipdo when you sign in to Windows. */
+  setStartup: (on: boolean) => Promise<void>;
   /** The task list running now, or the last one. */
   list: AgentListView | null;
   startList: (r: ListRequest) => Promise<boolean>;
   closeList: () => void;
   stopTask: () => Promise<void>;
+  /** Pause after the current step (true) or go on (false). */
+  pauseTask: (on: boolean) => Promise<void>;
   steer: (text: string) => Promise<void>;
   active: ActiveView | null;
   signIn: SignInView | null;
@@ -119,6 +135,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [list, setList] = useState<AgentListView | null>(null);
   /** A list you closed stays closed until another one runs. */
   const closedList = useRef<string | null>(localStorage.getItem('cmj.closedList'));
+  const [updates, setUpdatesView] = useState<UpdateView | null>(null);
+  const [routines, setRoutines] = useState<RoutinesView | null>(null);
+  const [routineDraft, setRoutineDraft] = useState<RoutineDraft | null>(null);
   const [connVersion, setConnVersion] = useState(0);
   const [toasts, setToasts] = useState<Toast[]>([]);
   const nextId = useRef(1);
@@ -151,6 +170,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
+  const refreshRoutines = useCallback(() => get<RoutinesView>('/api/routines').then(setRoutines, () => {}), []);
+
+  const refreshUpdates = useCallback(() => get<UpdateView>('/api/updates').then(setUpdatesView, () => {}), []);
+
   const setMode = useCallback((m: RunMode) => {
     setModeState(m);
     localStorage.setItem('cmj.mode', m);
@@ -176,7 +199,15 @@ export function AppProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     void refresh();
     void refreshAgent();
+    void refreshUpdates();
+    void refreshRoutines();
+    // An older version kept this choice in the window; it belongs with the voice settings now.
+    if (localStorage.getItem('cmj.speak') === 'off') void post('/api/agent/voice', { replies: 'off' }).then(() => refreshAgent(), () => {});
+    localStorage.removeItem('cmj.speak');
     const onEvent = (e: ServerEvent) => {
+      if (e.type === 'voice') return voiceHeard(e);
+      if (e.type === 'updates') return void refreshUpdates();
+      if (e.type === 'routines') return void refreshRoutines();
       if (e.type === 'agent') {
         setTask(e.task);
         if (e.task.mode === 'ask' && e.task.state !== 'running') go('agent');
@@ -224,10 +255,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
         else toast(`${day} was already verified. Nothing ran twice.`, 'info');
       } else if (e.type === 'error') toast(e.message, 'error');
       if (e.type === 'changed' || e.type === 'finished' || e.type === 'signin' || e.type === 'hello') void refresh();
-      if (e.type === 'hello') void refreshAgent();
+      if (e.type === 'hello') {
+        void refreshAgent();
+        void refreshRoutines();
+      }
     };
     return subscribe(onEvent, setLive);
-  }, [refresh, refreshAgent, toast, go]);
+  }, [refresh, refreshAgent, refreshUpdates, refreshRoutines, toast, go]);
 
   const act = useCallback(
     async (fn: () => Promise<unknown>) => {
@@ -247,6 +281,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
       task,
       connVersion,
       refreshAgent,
+      updates,
+      setUpdates: (body) =>
+        act(async () => {
+          setUpdatesView(await post<UpdateView>('/api/updates', body));
+        }),
       startTask: async (r) => {
         try {
           const t = await post<AgentTaskView>('/api/agent/run', r);
@@ -257,6 +296,40 @@ export function AppProvider({ children }: { children: ReactNode }) {
           return false;
         }
       },
+      routines,
+      routineDraft,
+      setRoutineDraft,
+      saveRoutine: async (id, body, quiet) => {
+        try {
+          const r = await post<RoutineView>(id ? `/api/routines/${id}` : '/api/routines', body);
+          await Promise.all([refreshRoutines(), refreshAgent()]);
+          if (!quiet) toast(id ? 'Routine changed.' : `Saved “${r.name}”.`, 'ok');
+          return true;
+        } catch (e) {
+          toast(messageOf(e), 'error');
+          return false;
+        }
+      },
+      runRoutine: (id) =>
+        act(async () => {
+          setTask(await post<AgentTaskView>(`/api/routines/${id}/run`));
+        }),
+      removeRoutine: async (id) => {
+        try {
+          await post(`/api/routines/${id}/remove`);
+          await Promise.all([refreshRoutines(), refreshAgent()]);
+          toast('Routine removed.', 'ok');
+          return true;
+        } catch (e) {
+          toast(messageOf(e), 'error');
+          return false;
+        }
+      },
+      setStartup: (on) =>
+        act(async () => {
+          await post('/api/routines/startup', { on });
+          await refreshRoutines();
+        }),
       list,
       startList: async (r) => {
         try {
@@ -277,6 +350,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
       stopTask: () =>
         act(async () => {
           await post('/api/agent/stop');
+        }),
+      pauseTask: (on) =>
+        act(async () => {
+          await post(on ? '/api/agent/pause' : '/api/agent/continue');
         }),
       steer: (text) =>
         act(async () => {
@@ -313,7 +390,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
           toast('Dismissed. It stays in Activity as stopped.');
         }),
     }),
-    [overview, agent, task, list, connVersion, refreshAgent, active, signIn, live, lastFinished, mode, setMode, route, anchor, go, toasts, toast, refresh, act],
+    [overview, agent, task, list, routines, routineDraft, connVersion, updates, refreshAgent, refreshRoutines, active, signIn, live, lastFinished, mode, setMode, route, anchor, go, toasts, toast, refresh, act],
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

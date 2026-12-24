@@ -59,6 +59,21 @@ test('instant requests need no AI', () => {
   assert.equal(instantCommands('find the cheapest flight to Penang'), null);
 });
 
+test('searches open the results page at once; anything more goes to the AI', () => {
+  const yt = 'https://www.youtube.com/results?search_query=';
+  assert.deepEqual(instantCommands('Search YouTube for pivot tables in Excel'), [{ verb: 'open', target: `${yt}pivot+tables+in+Excel` }]);
+  assert.deepEqual(instantCommands('search on youtube for lo-fi music.'), [{ verb: 'open', target: `${yt}lo-fi+music` }]);
+  assert.deepEqual(instantCommands('Find pivot tables on YouTube'), [{ verb: 'open', target: `${yt}pivot+tables` }]);
+  assert.deepEqual(instantCommands('please youtube "how to trim a video"'), [{ verb: 'open', target: `${yt}how+to+trim+a+video` }]);
+  assert.deepEqual(instantCommands('google cheap flights to Lisbon?'), [{ verb: 'open', target: 'https://www.google.com/search?q=cheap+flights+to+Lisbon' }]);
+  assert.deepEqual(instantCommands('search the web for C# & .NET'), [{ verb: 'open', target: 'https://www.google.com/search?q=C%23+%26+.NET' }]);
+  assert.deepEqual(instantCommands('look up rust tutorials on bing'), [{ verb: 'open', target: 'https://www.bing.com/search?q=rust+tutorials' }]);
+  assert.equal(instantCommands('search youtube for pivot tables and play the first one'), null);
+  assert.equal(instantCommands('find a video on pivot tables and watch it'), null);
+  assert.equal(instantCommands('search my email for the invoice'), null);
+  assert.deepEqual(instantCommands('open youtube'), [{ verb: 'open', target: 'youtube' }], 'open is unchanged');
+});
+
 test('safety gate: confirm risky clicks and shortcuts, deny secrets and shell wipes', () => {
   const click = parseLine('click 1 1')!;
   assert.equal(checkCommand(click, { target: { name: 'Send', role: 'button' } }).kind, 'confirm');

@@ -1,6 +1,7 @@
 import type { ServerEvent } from '../../../services/app-server/src/api-types.ts';
 
 export type * from '../../../services/app-server/src/api-types.ts';
+export type { VoiceSettings } from '../../../services/app-server/src/voice.ts';
 
 const KEY = 'cmj.token';
 let token = '';
@@ -39,17 +40,6 @@ export async function get<T>(path: string): Promise<T> {
 
 export async function post<T = { ok: boolean }>(path: string, body: object = {}): Promise<T> {
   return parse<T>(await fetch(path, { method: 'POST', headers: { 'x-cmj-token': token, 'content-type': 'application/json' }, body: JSON.stringify(body) }));
-}
-
-/** One utterance. Closing the request stops the local recognizer. */
-export async function dictateTask(signal: AbortSignal, onReady: (language: string) => void) {
-  const response = await fetch('/api/agent/dictate', {
-    method: 'POST', signal, headers: { 'x-cmj-token': token, 'content-type': 'application/json' }, body: '{}',
-  });
-  if (response.ok) onReady(response.headers.get('x-speech-language') ?? '');
-  const result = await parse<{ text?: string; error?: string }>(response);
-  if (!result.text) throw new Error(result.error ?? 'No speech detected. Try again.');
-  return result.text;
 }
 
 /** Server events over a streamed fetch (EventSource cannot send the token header). Reconnects on its own. */

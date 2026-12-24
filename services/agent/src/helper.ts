@@ -60,6 +60,8 @@ export interface PointInfo {
   pid?: number;
   context?: string;
   contextRole?: string;
+  /** The field with the keyboard has text in it. Absent when Windows cannot tell. */
+  filled?: boolean;
   unknown?: boolean;
 }
 
@@ -75,7 +77,13 @@ export type HelperEvent =
   | { event: 'talk'; open: boolean }
   /** What you typed or said in the answer box. */
   | { event: 'note'; text: string }
-  | { event: 'answer'; text: string; by: string };
+  | { event: 'answer'; text: string; by: string }
+  /** Live, about ten times a second while the microphone is open; then "done" (words for the app) or "off". */
+  | { event: 'voice'; state: 'listening' | 'done' | 'off'; from: string; text: string; level: number; problem?: string }
+  /** A whole sentence said with the shortcut. sure runs from 0 to 1. */
+  | { event: 'spoken'; text: string; sure: number; hwnd: number }
+  /** The countdown before a spoken task ended: start it, or not. */
+  | { event: 'countdown'; go: boolean; by: string };
 
 const FRAMEWORK = 'C:\\Windows\\Microsoft.NET\\Framework64\\v4.0.30319';
 const GAC = 'C:\\Windows\\Microsoft.NET\\assembly\\GAC_MSIL';

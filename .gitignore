@@ -20,6 +20,7 @@ apps/desktop/dist/
 *.tar.gz
 __pycache__/
 .dashboard/
+.hostinger/
 docs/council/
 docs/screenshots/v1/
 docs/screenshots/0*.png

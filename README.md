@@ -2,11 +2,11 @@
 
 A Windows assistant for tasks you can type or say. Released under the [MIT License](LICENSE).
 
-[Website](https://pipdo.site/) · [Download Pipdo](https://github.com/ibrahembuilds/pipdo/releases/latest) · [Report an issue](https://github.com/ibrahembuilds/pipdo/issues)
+[Website](https://pipdo.site/) · [Download Pipdo](https://pipdo.site/#install) · [Report an issue](https://github.com/ibrahembuilds/pipdo/issues)
 
 ## Download
 
-- **Windows x64** — Extract the full ZIP into a writable folder and open **Pipdo.exe**. Microsoft Edge and Windows speech support are needed for the window and voice features respectively. The portable release includes Node. The first build is unsigned.
+- **Windows x64** — Download [Pipdo-Setup-x64.exe](https://pipdo.site/downloads/Pipdo-Setup-x64.exe), open it and press **Install**. It needs no admin rights. To update, run the new Setup: it closes Pipdo and keeps your settings. Microsoft Edge and Windows speech support are needed for the window and voice features respectively. Pipdo is not code-signed yet, so Windows shows a warning. A portable [ZIP](https://pipdo.site/downloads/Pipdo-Windows-x64.zip) is available too: extract all of it into a writable folder and open **Pipdo.exe**.
 - **macOS and Linux** — [Pipdo Companion](companion/README.md) answers questions and gives guidance on screenshots you choose. Requires Python 3 and Ollama with a local vision model. Windows desktop control is separate.
 - **Developers** — Use Node 26 for the full Windows project. The static website is in [site](site). See [release instructions](scripts/README.md).
 
@@ -15,23 +15,23 @@ If Pipdo helps you, [star the project on GitHub](https://github.com/ibrahembuild
 ## Start here
 
 1. Double-click **Pipdo.exe**. If you installed the optional desktop shortcut, press **Ctrl+Alt+P** to launch or restore it.
-2. On **Home**, click **Speak** or press **Ctrl+M**. Wait for **Listening**, say one phrase such as “Open Calculator” and pause. Windows transcribes it locally. **Esc** cancels listening. You can also type a task or select a quick task.
+2. On **Home**, click **Speak** or press **Ctrl+M** and say what you want. Your words appear as you speak; pause to finish, **Esc** cancels. Windows transcribes it on this PC. You can also type a task or select a quick task.
 3. Check the text and target window. Choose **Do it** to act, **Show me** to preview or **Ask** to get an answer about what’s on screen. Press **Enter** or click the start button. Move the mouse to pause a running task or press **Esc** twice to stop.
 4. Use **Pin** to keep a task’s text on this PC. Select a pinned task to edit or unpin it. Attachments and window selections are excluded. Up to 12 pins replace the default quick tasks.
 
 ## From another window
 
-With Pipdo running and idle, press **Ctrl+Shift+Space** to open a quick task. Type or use **Ctrl+M**. Choose **Ask** for a read-only answer, **Show me** for guidance, or **Do it** to act. **Enter** in this panel runs **Do it**. **Esc** cancels. The shortcut hint appears on Home when Windows grants the shortcut. The panel uses the default AI from Connections. Under **Home → Settings → Quick panel shortcut**, choose Ctrl+Shift or Ctrl+Alt and a key, then save. You can also select Off.
+**Hold Ctrl+Shift+Space** in any app, say what you want and let go. A small bar shows your words live, then counts down two seconds so you can cancel. When Pipdo isn’t sure what it heard, your words open in the typing panel to check first. A **quick tap** opens that panel to type in: choose **Ask** for a read-only answer, **Show me** for guidance, or **Do it** to act. While a task runs, hold the shortcut and say “pause”, “continue” or “stop”, or tell it what to change.
 
 On Home, type at least three characters in **Do it** and press **Tab** to complete a matching pin or recent task. After two consistent repeats of a sequence, **Usually next** can suggest a follow-up. Select the suggestion to edit it. Nothing runs until you start it. Predictions use local history and do not need the microphone or an AI call.
 
-**Settings** under the task box includes model, effort and spoken questions. To change direction during a task, move the mouse, choose **Talk** on the floating bar, then **Speak** or type your instruction. A task that uses an AI can share the task text and screen with the selected provider. Direct commands such as “Open Calculator” run locally in Do it without a screenshot or AI call. Ask uses the selected screen AI and blocks action commands.
+**Settings** in the sidebar changes the shortcut, whether you hold or press it, whether spoken tasks start by themselves, where they work, and what Pipdo says out loud. It also tests the microphone and shows when a new version is out. A task that uses an AI can share the task text and screen with the selected provider. Direct commands such as “Open Calculator” run locally in Do it without a screenshot or AI call. Ask uses the selected screen AI and blocks action commands.
 
-For voice input, set a default microphone, enable desktop microphone access and install a supported Windows speech recognizer. On Home, the microphone activates on request for one phrase and stops after recognition, cancellation, losing focus or a timeout.
+For voice input, set a default microphone, enable desktop microphone access and install a supported Windows speech recognizer. The microphone is on only while you hold the shortcut or see the listening bar. The recognizer works in the language of your Windows speech setup and is best with short, clear sentences.
 
-The [Windows launcher and speech recognizer](native/win/Pipdo.cs) compile on demand. The [local server](services/app-server/src/desktop.ts) stops recognition when you cancel.
+The [Windows launcher](native/win/Pipdo.cs) and [helper](native/win/cmj-helper.cs) compile on demand. The helper listens, shows the bar and hears the shortcut; [voice.ts](services/app-server/src/voice.ts) decides what your words mean.
 
-The quick panel is implemented in [the Windows helper](native/win/cmj-helper.cs). See the [task loop](services/agent/src/agent.ts), [local suggestions](services/agent/src/predict.ts) and [Home screen](apps/desktop/src/screens/Agent.tsx).
+See also the [task loop](services/agent/src/agent.ts), [local suggestions](services/agent/src/predict.ts), [Home screen](apps/desktop/src/screens/Agent.tsx) and [Settings](apps/desktop/src/screens/Settings.tsx).
 
 ## The desktop app
 
@@ -53,9 +53,10 @@ Choose **Open source** in the sidebar to see the tools, fonts, service logos and
 | Screen | What it is for |
 | --- | --- |
 | Home | Type or speak a task. **Do it** moves the mouse and types for you; **Show me** rings what it would click and touches nothing. Pick the AI (with its logo) and, if you like, the app to work in from the **Front window** menu. Watch each step, type a note to steer it, or stop it. |
-| Routines | Saved jobs with fixed, checked steps (the campaign report). Tabs: Today (rehearse or run for real), Needs you (runs that stopped, with one way to continue), History (every run with its receipt). |
+| Routines | **My routines**: tasks you saved, run with one click or at a set time. **Practice report**: the campaign report with fixed, checked steps. Today (rehearse or run for real), Needs you (runs that stopped, with one way to continue), History (every run with its receipt). |
 | Connections | Every AI service with its logo: sign in with your plan (Claude, Codex, OpenCode), paste an API key (OpenRouter, Gemini), or use a model on this laptop (Ollama, LM Studio). Test each one, pick the one that drives the screen, set models, agree to screenshots for free tiers that may train, and switch pay-per-use services on or off. |
-| Safety & privacy | How the agent behaves on your screen, what leaves this laptop, the rules every routine follows, and a read-only laptop check |
+| Safety & privacy | How the agent behaves on your screen, what leaves this laptop, the rules the daily report follows, and a read-only laptop check |
+| Settings | The shortcut and how you talk to Pipdo, a microphone test, opening Pipdo when Windows starts, and new versions |
 
 ### The screen agent
 
@@ -74,11 +75,35 @@ Measured on this laptop (1366×768): Claude typed a line into a Notepad file and
 
 Which AI can drive it: Claude (your plan, through the official Claude Code app; this app never touches its sign-in), Codex (your ChatGPT plan, official Codex app), OpenCode, OpenRouter, the Gemini API, and Ollama or LM Studio with a model that can see images (for example `qwen2.5vl`). Gemini models point on a 0 to 1000 grid, and the agent converts it.
 
-**Model and effort.** Open **Settings** near the AI picker for Model and Effort. Connections has the same pickers for every service. Your choice is saved per service and used from the next task, and each task card and recent task shows what it ran with (for example `sonnet · high effort`). Effort reaches each AI in its own way: Claude Code `--effort` (low to max), Codex `model_reasoning_effort` (minimal to high), OpenCode `--variant`, and `reasoning_effort` for chat APIs (`reasoning.effort` on OpenRouter). Left on Default, each service uses its own setting; for Codex the app shows the default from Codex's own config. Higher effort thinks longer before each step: the Notepad test took 6.8 s at high effort against 6.3 s on the default.
+**Model and effort.** Click the AI’s name on Home to pick a model and how hard it thinks. The list comes from the service itself, so new models appear without a Pipdo update. Connections has the same pickers for every service. Your choice is saved per service and used from the next task, and each task card and recent task shows what it ran with (for example `sonnet · high effort`). Effort reaches each AI in its own way: Claude Code `--effort` (low to max), Codex `model_reasoning_effort` (minimal to high), OpenCode `--variant`, and `reasoning_effort` for chat APIs (`reasoning.effort` on OpenRouter). Left on Default, each service uses its own setting; for Codex the app shows the default from Codex's own config. Higher effort thinks longer before each step: the Notepad test took 6.8 s at high effort against 6.3 s on the default.
 
 References: [freefall](https://github.com/walidboulanouar/freefall) (MIT) for the interaction ideas (one ask box, a mode switch with a one-line explanation, a live step list with Stop, Esc twice, a page on what leaves the computer) and [OpenDive](https://github.com/zicojiao/opendive) (MIT) for waiting until the screen stops changing, steering notes typed while it works, and Gemini's 0 to 1000 grid. Pipdo uses their ideas, not their code or visual design. Service logos: [@lobehub/icons-static-svg](https://www.npmjs.com/package/@lobehub/icons-static-svg) (MIT); each logo belongs to its company.
 
 Dev loop: `npm run app -- --no-window --port 4780 --dev http://localhost:5173` in one terminal and `npm run app:dev` in another.
+
+### Routines: do it once, repeat it without AI
+
+When a task is done, press **Save as routine**. Choose **Repeat the exact steps** (no AI, nothing leaves the PC) or **Let the AI do it fresh** (when the content changes every time; Pipdo says so when it can tell). Run it with one click, or choose days and a time.
+
+- **Steps name controls, never places.** A saved step is “click the button *Save* in Notepad”. Before each step Pipdo looks the control up again in the window, so a moved or resized window is fine. If it is not there, or there are suddenly two of them, nothing is clicked. Text goes only into the same field as before, and never on top of text that was not there the first time.
+- **When something changed.** Either your AI finishes from that point, told what was already done, or Pipdo stops and names the step. New steps are offered to you and never replace the old ones by themselves.
+- **The same safety rules.** Repeated steps go through the same checks as the AI’s. Send, Pay, Delete and similar ask every time, password fields are refused, and a *no* ends the routine.
+- **At a set time.** Pipdo has to be open and the PC unlocked. A 10-second countdown lets you skip it (Esc). It waits while the PC is locked, while another task runs and, for up to five minutes, while you use the mouse or keyboard. A missed time is caught up within six hours; after that it is only reported. Each time runs once.
+- **Open Pipdo when you sign in to Windows** is a switch in Settings, off by default. It adds one entry to your own startup list, and the uninstaller removes it.
+- **What is stored.** Routines are in `agent/routines.json` in the data folder, including any text they type. Steps of a finished task stay in memory until you save them. MCP clients cannot see, start or change routines.
+
+Code: [saved steps](services/agent/src/saved.ts), [repeating them](services/agent/src/agent.ts), [times and storage](services/app-server/src/routines.ts), [the scheduler](services/app-server/src/routine-service.ts), [the screen](apps/desktop/src/routines.tsx).
+
+### Use Pipdo from Claude Code or Codex (MCP)
+
+Pipdo is also an MCP server, so Claude Code, Codex, Claude Desktop, Cursor and other MCP clients can hand screen work to it: editing in a video editor, using a website or a desktop app.
+
+1. Open Pipdo, go to **Connections** and switch on **Let Claude Code and Codex use Pipdo**. It is off until you switch it on.
+2. Copy the command shown there for your client and run it once, for example `claude mcp add --scope user pipdo -- "<node.exe>" "<pipdo>\services\mcp\src\server.ts"`.
+
+Tools: `pipdo_do_task`, `pipdo_show_me`, `pipdo_ask_screen`, `pipdo_status`, `pipdo_reply` (answer Pipdo's question or send a note) and `pipdo_stop`. A tool call returns when the task ends, when Pipdo asks a question, or after 50 s (inside Codex's default 60 s tool limit). The caller then follows the task with `pipdo_status`.
+
+How it stays safe: while the switch is on, the app writes `%LOCALAPPDATA%\Pipdo\mcp-endpoint.json` with its address and a second, per-launch secret. It deletes the file when you switch off or quit. That secret reaches only four routes: follow, start, answer and stop a task. Requests with a browser Origin are refused. Everything else stays with the app window, including keys, connections, the paid switch and the MCP switch itself. Tasks still show on screen and pause when you move the mouse, Esc twice stops them, and sensitive actions still wait for you to press Allow. An MCP client cannot approve them. Each task card shows which client asked for it.
 
 ## What works today: Model Hub + Council
 

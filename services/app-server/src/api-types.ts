@@ -1,3 +1,4 @@
+import type { VoiceSettings } from './voice.ts';
 /**
  * Shapes the app server sends to the desktop UI. Pure types and wording only: the UI imports this file too.
  */
@@ -152,8 +153,10 @@ export type Intent =
 
 // ---- screen agent ----
 
-export type AgentMode = 'drive' | 'watch' | 'ask';
-export type AgentState = 'running' | 'done' | 'stopped' | 'takeover' | 'failed' | 'asked' | 'limit' | 'shown';
+/** drive: with the mouse. background: inside one window, your pointer stays put. */
+export type AgentMode = 'drive' | 'background' | 'watch' | 'ask';
+/** mouse: a background task reached a step that needs the mouse; it can go on With the mouse. */
+export type AgentState = 'running' | 'done' | 'stopped' | 'takeover' | 'failed' | 'asked' | 'limit' | 'shown' | 'mouse';
 export type AgentStepStatus = 'running' | 'done' | 'skipped' | 'blocked' | 'declined' | 'failed' | 'shown';
 
 export interface AgentStepView {
@@ -177,11 +180,17 @@ export interface AgentTaskView {
   /** Effort it asked for; null is the service's default. */
   effort: string | null;
   instant: boolean;
+  /** You said it instead of typing it. */
+  spoken?: boolean;
   state: AgentState;
   /** What it is doing right now. */
   phase: 'starting' | 'looking' | 'thinking' | 'acting' | 'confirm' | 'paused' | 'asking' | 'ended';
-  /** Waiting because you moved the mouse or are typing to it. */
+  /** Waiting because you pressed Pause, moved the mouse or are typing to it. */
   paused: boolean;
+  /** Who paused it: "you" (Pause), "mouse" or "talk". */
+  pausedBy?: string | null;
+  /** Background: the window it works in. */
+  hwnd?: number | null;
   /** The question it is waiting on you to answer, if any. */
   question: string | null;
   /** The conversation: what it said and asked, and what you told it. */
@@ -204,6 +213,79 @@ export interface AgentTaskView {
   summary: string | null;
   /** Seconds the AI took to start answering, last turn. */
   firstMs: number | null;
+  /** The MCP client that asked for it (e.g. "claude-code"); absent when you started it in Pipdo. */
+  via?: string | null;
+  /** The routine it belongs to. */
+  routine?: { id: string; name: string; scheduled: boolean } | null;
+  /** Saved steps: "steps" when they were enough, "helped" when an AI had to finish. */
+  repeat?: 'steps' | 'helped' | null;
+  /** What saving it as a routine would keep; null when it cannot be saved. */
+  save?: SaveView | null;
+}
+
+export interface SaveView {
+  /** What it would do again without an AI, in plain words. Empty when the steps were not kept. */
+  steps: string[];
+  /** Why the steps cannot be repeated without an AI. */
+  cannot: string | null;
+  /** Why the AI should look again each time, although the steps can be repeated. */
+  fresh: string | null;
+  /** Short enough that it never needs an AI ("open notepad"). */
+  noAi: boolean;
+  /** Already saved. */
+  routine: { id: string; name: string } | null;
+}
+
+// ---- routines ----
+
+/** days: 0 is Sunday. at: "09:00" on this PC's clock. */
+export interface RoutineWhen {
+  days: number[];
+  at: string;
+}
+
+export interface RoutineLast {
+  at: string;
+  state: AgentState | 'missed' | 'skipped';
+  summary: string | null;
+  ms: number | null;
+  /** steps: no AI. helped: the AI finished it. ai: the AI did it. none: it needed neither. */
+  used: 'steps' | 'helped' | 'ai' | 'none';
+  scheduled: boolean;
+  /** False for something that happened while you were away and still needs a look. */
+  seen: boolean;
+}
+
+export interface RoutineView {
+  id: string;
+  name: string;
+  task: string;
+  mode: 'drive' | 'background';
+  how: 'steps' | 'ai';
+  /** Runs without an AI. */
+  noAi: boolean;
+  steps: string[];
+  help: boolean;
+  when: RoutineWhen | null;
+  on: boolean;
+  nextAt: string | null;
+  last: RoutineLast | null;
+  /** Steps from the last run to accept or drop. learned: it can go without AI now. changed: the AI had to finish. */
+  offer: { kind: 'learned' | 'changed'; steps: string[] } | null;
+  running: boolean;
+  /** It is due, and waits until you are done, the PC is unlocked, or the mouse is free. */
+  waiting: 'busy' | 'locked' | 'using' | null;
+  createdAt: string;
+}
+
+export interface RoutinesView {
+  routines: RoutineView[];
+  /** Times work here (only in the desktop version). */
+  schedules: boolean;
+  /** Pipdo opens when you sign in to Windows; null outside the desktop version. */
+  startsWithWindows: boolean | null;
+  /** The saved file could not be read; a copy was kept here. */
+  damaged: string | null;
 }
 
 /** One task in an uploaded task list, and how it went. */
@@ -257,6 +339,8 @@ export interface AgentView {
   pins: string[];
   quickKey: boolean;
   shortcut: string | null;
+  /** How you talk to Pipdo; null outside the desktop version. */
+  voice: VoiceView | null;
   /** Connection the agent uses unless you pick another. */
   brain: string | null;
   /** Turned-on connections that can look at the screen (no health check; see Connections for that). */
@@ -264,6 +348,25 @@ export interface AgentView {
   tasksToday: number;
   /** The task list running now, or the last one. */
   list: AgentListView | null;
+}
+
+export interface UpdateView {
+  /** The Pipdo running now. */
+  version: string;
+  latest: { version: string; date: string | null; notes: string[]; url: string } | null;
+  newer: boolean;
+  /** Show the notice: there is a newer version and you have not hidden it. */
+  show: boolean;
+  auto: boolean;
+  checkedAt: string | null;
+  error: string | null;
+}
+
+export interface VoiceView extends VoiceSettings {
+  /** Windows has a speech recognizer installed. */
+  canListen: boolean;
+  /** The language it understands: "English (United States)". */
+  language: string;
 }
 
 /** Model and effort the screen agent uses with a connection, and what you can pick. */
@@ -275,10 +378,25 @@ export interface ModelSettings {
   /** What the default is, when the app can tell (Codex reads its own config). */
   defaultModel: string | null;
   defaultEffort: string | null;
-  /** Models to offer, the current one included. */
-  models: string[];
-  /** Effort levels this service accepts, lowest first. */
+  /** The model that runs now, in words: "Sonnet 5.6". */
+  modelName: string | null;
+  /** Models to offer, newest first, the current one included. */
+  models: ModelOption[];
+  /** Effort levels the current model accepts, lowest first. */
   efforts: string[];
+  /** When the service last told us its models; null while the short built-in list is shown. */
+  checkedAt: string | null;
+}
+
+export interface ModelOption {
+  id: string;
+  name: string;
+  note: string;
+  /** An earlier version the service still offers. */
+  older: boolean;
+  /** Came out in the last two weeks. */
+  isNew: boolean;
+  free: boolean;
 }
 
 export interface BrainChoice extends ModelSettings {
@@ -287,6 +405,8 @@ export interface BrainChoice extends ModelSettings {
   logo: LogoKey;
   billing: Billing;
   dataUse: DataUse;
+  /** Why it cannot be used yet, although it is connected: pay per use is off, or a free tier has no consent. */
+  blocked: 'paid' | 'consent' | null;
 }
 
 // ---- connections ----
@@ -300,7 +420,7 @@ export interface ConnectionView {
   name: string;
   logo: LogoKey;
   type: 'claude-code' | 'codex' | 'opencode' | 'openai-compatible';
-  /** How you connect it: sign in with the official app, paste a key, or run it on this laptop. */
+  /** How you connect it: sign in with the official app, paste a key, or run it on this PC. */
   how: 'signin' | 'key' | 'local';
   enabled: boolean;
   model: string;
@@ -319,6 +439,11 @@ export interface ConnectionView {
   /** The key comes from this environment variable instead. */
   keyEnv: string | null;
   keyFromEnv: boolean;
+  /** Its own program is on this PC (always true for services that need none). */
+  installed: boolean;
+  /** The official app or page to get it, or its key, from. */
+  getName: string | null;
+  getUrl: string | null;
   /** Can look at screenshots and drive the screen agent. */
   canDrive: boolean;
   /** Free tiers that may train: when you agreed it may see screenshots. */
@@ -334,7 +459,17 @@ export interface ConnectionsView {
   /** You switched on services that charge per use. */
   allowPaid: boolean;
   policy: { mode: string; allowPaid: boolean; allowMayTrain: boolean; subscriptionDailyCap?: number };
+  /** Claude Code, Codex and other MCP clients may hand tasks to Pipdo; the command that starts the MCP server. */
+  mcp: McpView;
   checkedAt: string;
+}
+
+export interface McpView {
+  on: boolean;
+  /** node.exe that runs it (the bundled runtime in a packaged copy). */
+  node: string;
+  /** Absolute path of services/mcp/src/server.ts. */
+  script: string;
 }
 
 export type ServerEvent =
@@ -342,6 +477,12 @@ export type ServerEvent =
   | { type: 'agent'; task: AgentTaskView }
   | { type: 'list'; list: AgentListView }
   | { type: 'connections' }
+  /** A routine was added, changed, started or ended. */
+  | { type: 'routines' }
+  /** A newer Pipdo was found, or the update settings changed. */
+  | { type: 'updates' }
+  /** What the microphone hears right now. from "app" is the Speak button; "hold" and "press" are the shortcut. */
+  | { type: 'voice'; state: 'listening' | 'done' | 'off'; from: string; text: string; level: number; problem?: string }
   | { type: 'active'; active: ActiveView | null }
   | { type: 'finished'; outcome: 'verified' | 'needs_you' | 'cancelled' | 'already'; run: RunView }
   | { type: 'error'; message: string }

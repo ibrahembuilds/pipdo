@@ -35,6 +35,41 @@ const PHRASES: [RegExp, string[]][] = [
   [/^(open )?(windows )?settings$/, ['win', 'i']],
 ];
 
+const SEARCH: Record<string, string> = {
+  youtube: 'https://www.youtube.com/results?search_query=',
+  google: 'https://www.google.com/search?q=',
+  'the web': 'https://www.google.com/search?q=',
+  bing: 'https://www.bing.com/search?q=',
+};
+
+/**
+ * "search YouTube for pivot tables", "pivot tables on youtube", "google cheap flights", "search the web for X":
+ * the results page opens at once (about 1.4 s against 7 s through the AI). "…and play it" still goes to the model.
+ */
+export function searchUrl(text: string): string | null {
+  let site: string | undefined;
+  let query: string | undefined;
+  let m: RegExpExecArray | null;
+  if ((m = /^(?:search|look up|find)(?: on)? (youtube|google|bing|the web) for (.+)$/i.exec(text))) [site, query] = [m[1], m[2]];
+  else if ((m = /^(?:search|look up|find)(?: for)? (.+?) on (youtube|google|bing)$/i.exec(text))) [query, site] = [m[1], m[2]];
+  else if ((m = /^search (the web) for (.+)$/i.exec(text))) [site, query] = [m[1], m[2]];
+  else if ((m = /^(youtube|google) (.+)$/i.exec(text))) [site, query] = [m[1], m[2]];
+  if (!site || !query) return null;
+  const q = query.trim().replace(/^["“']|["”']$/g, '');
+  if (!q || q.length > 200 || /\b(and|then|play|watch|download|send|save)\b/i.test(q)) return null;
+  const base = SEARCH[site.toLowerCase()];
+  return base ? base + encodeURIComponent(q).replace(/%20/g, '+') : null;
+}
+
+/** Phrases the speech recognizer matches whole, so they are heard right. The first few steer a running task. */
+export const SPOKEN_PHRASES = [
+  'stop', 'cancel', 'never mind', 'pause', 'wait', 'hold on', 'continue', 'resume', 'keep going', 'yes', 'no',
+  'go back', 'go forward', 'new tab', 'close tab', 'next tab', 'previous tab', 'reopen tab', 'refresh the page',
+  'copy that', 'paste that', 'cut that', 'undo that', 'undo', 'redo', 'save the file', 'select all', 'find on page', 'zoom in', 'zoom out',
+  'switch window', 'show the desktop', 'minimize the window', 'maximize the window', 'take a screenshot', 'lock the screen',
+  'scroll up', 'scroll down', 'scroll down a lot', 'scroll up a lot', 'page up', 'page down', 'press enter', 'press escape', 'press tab',
+];
+
 export function instantCommands(task: string): Command[] | null {
   const raw = task.trim();
   const t = raw.toLowerCase().replace(/[.!]+$/, '').replace(/^(please |can you |could you )/, '').trim();
@@ -69,6 +104,9 @@ export function instantCommands(task: string): Command[] | null {
     const plain = !/\b(in|into|on|at|to|and|then|email|message|letter|essay|story|summary|reply|post|poem|report|about)\b/i.test(body);
     return quoted || plain ? [{ verb: 'type', text: parseText(body), target: null }] : null;
   }
+
+  const search = searchUrl(raw.replace(/[.!?]+$/, '').replace(/^(please |can you |could you )/i, '').trim());
+  if (search) return [{ verb: 'open', target: search }];
 
   const open = /^(open|launch|start|run)\s+(.+)$/i.exec(raw);
   if (open) {

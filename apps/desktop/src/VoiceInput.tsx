@@ -1,42 +1,21 @@
-import { useEffect, useRef, useState } from 'react';
-import { dictateTask } from './api.ts';
-import { IconMic, IconStop } from './icons.tsx';
+import { useEffect, useRef } from 'react';
+import { IconMic } from './icons.tsx';
+import { useListen, useVoice, Wave } from './voice.tsx';
 
-export function VoiceInput({ disabled, onText, onBusy }: {
+/** Speak on Home: your words appear in the task box as you say them, and wait there for you. */
+export function VoiceInput({ disabled, onText, onLive, onBusy }: {
   disabled: boolean;
   onText: (text: string) => void;
+  /** The words so far, while you are still speaking. */
+  onLive: (text: string) => void;
   onBusy: (value: boolean) => void;
 }) {
-  const session = useRef<AbortController | null>(null);
   const button = useRef<HTMLButtonElement>(null);
-  const [status, setStatus] = useState('');
-  const [error, setError] = useState('');
-  const toggle = async () => {
-    if (session.current) {
-      session.current.abort();
-      return;
-    }
-    const ctl = new AbortController();
-    session.current = ctl;
-    setError('');
-    setStatus('Starting microphone…');
-    onBusy(true);
-    try {
-      const text = await dictateTask(ctl.signal, lang => setStatus('Listening · ' + lang + ' · Pause to finish'));
-      if (!ctl.signal.aborted) onText(text);
-    } catch (e) {
-      if (!ctl.signal.aborted) setError((e as Error).message);
-    } finally {
-      if (session.current === ctl) {
-        session.current = null;
-        setStatus('');
-        onBusy(false);
-      }
-    }
-  };
-
+  const { phase, error, start, finish, cancel } = useListen(onText, onLive);
+  const voice = useVoice();
+  const busy = phase !== 'off';
+  useEffect(() => onBusy(busy), [busy, onBusy]);
   useEffect(() => {
-    const cancel = () => session.current?.abort();
     const key = (e: KeyboardEvent) => {
       if (e.key === 'Escape') cancel();
       if (e.ctrlKey && !e.shiftKey && !e.altKey && e.code === 'KeyM' && !document.querySelector('dialog[open]')) {
@@ -45,25 +24,18 @@ export function VoiceInput({ disabled, onText, onBusy }: {
       }
     };
     document.addEventListener('keydown', key);
-    window.addEventListener('blur', cancel);
-    window.addEventListener('pagehide', cancel);
-    return () => {
-      cancel();
-      document.removeEventListener('keydown', key);
-      window.removeEventListener('blur', cancel);
-      window.removeEventListener('pagehide', cancel);
-    };
-  }, []);
-  useEffect(() => { if (disabled) session.current?.abort(); }, [disabled]);
+    return () => document.removeEventListener('keydown', key);
+  }, [cancel]);
+  useEffect(() => { if (disabled) cancel(); }, [disabled, cancel]);
 
   return (
     <div className="voice-input">
-      <button type="button" ref={button} className="voice-button" onClick={() => void toggle()} aria-pressed={!!status}
-        disabled={disabled} aria-keyshortcuts="Control+M" title="Dictate one phrase with Windows speech (Ctrl+M). Review it before starting.">
-        {status ? <><IconStop /> Cancel</> : <><IconMic /> Speak <kbd>Ctrl M</kbd></>}
+      <button type="button" ref={button} className="voice-button" data-phase={phase} onClick={() => (phase === 'on' ? finish() : void start())} aria-pressed={busy}
+        disabled={disabled} aria-keyshortcuts="Control+M" title="Say the task (Ctrl+M). Your words appear in the box before anything starts.">
+        {busy ? <><Wave level={phase === 'on' ? (voice?.level ?? 0) : 0} /> {phase === 'starting' ? 'Starting…' : phase === 'ending' ? 'One moment…' : 'Done'}</> : <><IconMic /> Speak <kbd>Ctrl M</kbd></>}
       </button>
-      {status && <p role="status">{status}</p>}
-      {error && <p role="alert">{error}</p>}
+      {busy && <p role="status">{phase === 'starting' ? 'Opening the microphone' : 'Listening. Pause to finish, Esc cancels.'}</p>}
+      {!busy && error && <p role="alert">{error}</p>}
     </div>
   );
 }

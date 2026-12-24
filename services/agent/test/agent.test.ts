@@ -216,8 +216,11 @@ test('an answer typed in the app works too, and closes the box on the screen', a
   const h = new FakeHelper();
   const steering: string[] = [];
   const brain = new FakeBrain(['ask "Which file?"', 'done "ok"']);
-  setTimeout(() => steering.push('report.txt'), 60);
-  const r = await runAgent({ task: 'x', mode: 'drive' }, { helper: h, brain, onEvent: () => {}, steering, ...settle });
+  // Answer once the question is up (a fixed delay raced the first turn when the whole suite ran at once).
+  const onEvent = (e: AgentEvent) => {
+    if (e.type === 'question') setTimeout(() => steering.push('report.txt'), 30);
+  };
+  const r = await runAgent({ task: 'x', mode: 'drive' }, { helper: h, brain, onEvent, steering, ...settle });
   assert.equal(r.outcome, 'done');
   assert.ok(h.log.includes('closeTalk {"by":"app"}'), h.log.join('\n'));
   assert.match(brain.seen[1]!, /answered: “report.txt”/);
@@ -316,4 +319,118 @@ test('does not ask to approve the same declined action twice in one window', asy
   assert.equal(r.outcome, 'failed');
   assert.equal(h.log.filter(l => l.startsWith('confirm ')).length, 1);
   assert.ok(!h.log.some(l => l.startsWith('click ')));
+});
+
+/** The helper for background work: answers act/post commands, records captures of one window. */
+class BackgroundHelper extends FakeHelper {
+  answers: Record<string, Record<string, unknown>> = {};
+  captured: unknown[] = [];
+  override async capture(opts: { hwnd?: number } = {}): Promise<Capture> {
+    this.captured.push(opts.hwnd);
+    return super.capture();
+  }
+  override async call<T>(cmd: string, args: Record<string, unknown> = {}): Promise<T> {
+    if (cmd in this.answers) {
+      this.log.push(`${cmd} ${JSON.stringify(args)}`);
+      return this.answers[cmd] as T;
+    }
+    return super.call<T>(cmd, args);
+  }
+}
+
+test('background: works inside the window through its controls, never the pointer', async () => {
+  const h = new BackgroundHelper();
+  h.answers = { act: { ok: true, how: 'invoke' }, focusedIn: { role: 'edit', name: 'Text editor' } };
+  const brain = new FakeBrain(['click #1\ntype #2 "hello"', 'done "Saved"']);
+  let hidden = false;
+  const r = await runAgent({ task: 'fill the form and press Save', mode: 'background' }, { helper: h, brain, onEvent: () => {}, hideApp: async () => void (hidden = true), ...settle });
+  assert.equal(r.outcome, 'done', r.summary + '\n' + h.log.join('\n'));
+  assert.equal(hidden, false, 'the app stays where it is');
+  assert.deepEqual(h.captured, [42, 42], 'it pictures only the target window');
+  assert.ok(h.log.includes('act {"i":1,"action":"click"}'), h.log.join('\n'));
+  assert.ok(h.log.includes('act {"i":2,"action":"set","text":"hello"}'), h.log.join('\n'));
+  assert.ok(!h.log.some((l) => /^(click|move|type|arm) /.test(l)), 'no pointer, no keyboard, no mouse hooks');
+  assert.match(brain.seen[0]!, /BACKGROUND MODE/);
+});
+
+test('background: a step that needs the mouse ends the task with a clear way on', async () => {
+  const h = new BackgroundHelper();
+  h.answers = { act: { ok: false, why: 'this control only answers to the mouse' }, postClick: { ok: false, why: 'this app only takes clicks from the mouse' } };
+  const brain = new FakeBrain(['click #1', 'click #1', 'done "never"']);
+  const r = await runAgent({ task: 'press save', mode: 'background' }, { helper: h, brain, onEvent: () => {}, ...settle });
+  assert.equal(r.outcome, 'mouse');
+  assert.match(r.summary, /needs the mouse/);
+  assert.match(brain.seen[1]!, /needs the mouse/, 'the AI was told once before it gave up');
+});
+
+test('background: the AI saying it needs the mouse ends as mouse, not failed', async () => {
+  const h = new BackgroundHelper();
+  const r = await runAgent({ task: 'draw a circle', mode: 'background' }, { helper: h, brain: new FakeBrain(['done "Could not: needs the mouse to draw"']), onEvent: () => {}, ...settle });
+  assert.equal(r.outcome, 'mouse');
+});
+
+test('background: never picks the app’s own window', async () => {
+  const h = new BackgroundHelper();
+  const ours: WindowInfo = { ...NOTEPAD, hwnd: 7, title: 'Pipdo', process: 'msedge' };
+  h.windows = async () => [ours, NOTEPAD];
+  await runAgent({ task: 'x', mode: 'background' }, { helper: h, brain: new FakeBrain(['done "ok"']), onEvent: () => {}, ownWindow: (w) => w.hwnd === 7, ...settle });
+  assert.deepEqual(h.captured, [42]);
+});
+
+test('Pause from the app waits after the current step; Continue looks again', async () => {
+  const h = new FakeHelper();
+  const control = { paused: false };
+  const events: AgentEvent[] = [];
+  const brain = new FakeBrain(['wait 120\nclick #1', 'done "ok"']);
+  setTimeout(() => h.fire({ event: 'pause', by: 'app' }), 30);
+  // A pause by you never turns into a takeover, unlike a long mouse pause.
+  setTimeout(() => {
+    assert.ok(!h.log.some((l) => l.startsWith('click ')), 'nothing happens while paused');
+    h.fire({ event: 'resume', by: 'app' });
+  }, 400);
+  const r = await runAgent({ task: 'x', mode: 'drive' }, { helper: h, brain, control, onEvent: (e) => events.push(e), ...settle });
+  assert.equal(r.outcome, 'done');
+  assert.ok(events.some((e) => e.type === 'pause' && e.on && e.by === 'you'));
+  assert.ok(events.some((e) => e.type === 'step' && e.status === 'skipped' && /paused/.test(e.note ?? '')));
+});
+
+test('a paused control holds the next step until it is cleared', async () => {
+  const h = new FakeHelper();
+  const control = { paused: true };
+  setTimeout(() => {
+    assert.ok(!h.log.some((l) => l.startsWith('click ')));
+    control.paused = false;
+  }, 300);
+  const r = await runAgent({ task: 'x', mode: 'drive' }, { helper: h, brain: new FakeBrain(['click #1', 'done "ok"']), control, onEvent: () => {}, ...settle });
+  assert.equal(r.outcome, 'done');
+  assert.ok(h.log.some((l) => l.startsWith('click ')));
+});
+
+test('paused when the AI says it is done: the task stays open, and a note you add comes first', async () => {
+  const h = new FakeHelper();
+  const control = { paused: false };
+  const steering: string[] = [];
+  const brain = new FakeBrain(['wait 120\ndone "first answer"', 'done "with your note"']);
+  let ended = false;
+  setTimeout(() => (control.paused = true), 30);
+  setTimeout(() => {
+    assert.equal(ended, false, 'a paused task does not finish on its own');
+    steering.push('also save a copy');
+    control.paused = false;
+  }, 450);
+  const r = await runAgent({ task: 'x', mode: 'drive' }, { helper: h, brain, control, steering, onEvent: () => {}, ...settle });
+  ended = true;
+  assert.equal(r.outcome, 'done');
+  assert.equal(r.summary, 'with your note');
+  assert.match(brain.seen[1]!, /The user says: also save a copy/);
+});
+
+test('the ending says who stopped it', async () => {
+  for (const [by, said] of [[undefined, 'Stopped by you.'], ['Claude Code', 'Stopped by Claude Code.']] as const) {
+    const ctl = new AbortController();
+    setTimeout(() => ctl.abort(), 40);
+    const r = await runAgent({ task: 'x', mode: 'drive' }, { helper: new FakeHelper(), brain: new FakeBrain(['wait 3000']), signal: ctl.signal, stoppedBy: () => by, onEvent: () => {}, ...settle });
+    assert.equal(r.outcome, 'stopped');
+    assert.equal(r.summary, said);
+  }
 });

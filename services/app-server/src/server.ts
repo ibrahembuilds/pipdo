@@ -1,6 +1,6 @@
 import { spawn } from 'node:child_process';
-import { timingSafeEqual } from 'node:crypto';
-import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { randomBytes, timingSafeEqual } from 'node:crypto';
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import type { IncomingMessage, Server, ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
@@ -8,7 +8,9 @@ import { dirname, extname, join, relative, resolve, sep } from 'node:path';
 import { checkPolicy } from '../../../packages/model-hub/src/policy.ts';
 import { buildHub, loadConfig, resolveDataDir } from '../../../packages/model-hub/src/config.ts';
 import type { ProviderConfig } from '../../../packages/model-hub/src/config.ts';
+import { readConnections } from '../../../packages/model-hub/src/connections.ts';
 import { localDay, UsageLedger } from '../../../packages/model-hub/src/ledger.ts';
+import { endpointFile, readEndpoint } from '../../mcp/src/endpoint.ts';
 import { interactiveSignIn } from '../../runner/src/browser.ts';
 import { isIsoDate, resolveDate } from '../../runner/src/dates.ts';
 import { assertInside } from '../../runner/src/files.ts';
@@ -23,14 +25,17 @@ import { createAgentService, HttpError } from './agent-service.ts';
 import type { ScreenHelper } from './agent-service.ts';
 import type { Brain } from '../../agent/src/brains.ts';
 import { runDoctor } from './doctor.ts';
-import { dictate } from './desktop.ts';
+import type { AgentServiceOptions } from './agent-service.ts';
 import { parseIntent } from './intent.ts';
+import { Updates } from './updates.ts';
 
 export { findEdge } from './doctor.ts';
 
 export interface AppServerOptions {
   /** Repo or install folder: workflows/, .data/ and relative output folders live here. */
   home: string;
+  /** Tests answer for the website and pick the version. */
+  updates?: { fetch?: typeof fetch; version?: string; auto?: boolean };
   /** Per-launch secret. Every /api call must send it in the x-cmj-token header. */
   token: string;
   /** 0 picks a free port. The server only ever listens on 127.0.0.1. */
@@ -40,19 +45,28 @@ export interface AppServerOptions {
   /** Start the built-in practice portal for workflows that point at it. */
   practice?: boolean;
   shortcuts?: boolean;
+  /** Windows opened it at sign-in: keep the window on the taskbar. */
+  quiet?: boolean;
   /** Built UI. Default: apps/desktop/dist next to this package. */
   uiDir?: string;
   /** Extra page origins allowed to change state (the Vite dev server). */
   devOrigins?: string[];
   /** Show the browser while exporting (debugging). */
   headed?: boolean;
+  /** Tests watch which folder would open. Default: File Explorer. */
+  openFolder?: (folder: string) => Promise<void>;
   /** Force the Notepad step on or off (tests turn it off). */
   display?: boolean;
   /** Model Hub config file. */
   hubConfig?: string;
   /** Screen agent: tests pass fakes, or false to leave it out. */
-  agent?: false | { startHelper?: () => Promise<ScreenHelper>; makeBrain?: (pc: ProviderConfig, dataDir: string) => Brain; warm?: boolean; listGapMs?: number };
+  agent?: false | { startHelper?: () => Promise<ScreenHelper>; makeBrain?: (pc: ProviderConfig, dataDir: string) => Brain; warm?: boolean; listGapMs?: number; listModels?: AgentServiceOptions['listModels']; routines?: AgentServiceOptions['routines'] };
+  /** Where to publish the MCP endpoint while MCP access is on. Default: %LOCALAPPDATA%\Pipdo\mcp-endpoint.json. */
+  mcpEndpointFile?: string;
 }
+
+/** The only routes an MCP client (Claude Code, Codex) may call: follow, start, answer and stop a screen task. */
+const MCP_ROUTES = new Set(['GET /api/agent', 'POST /api/agent/run', 'POST /api/agent/steer', 'POST /api/agent/stop', 'POST /api/agent/pause', 'POST /api/agent/continue']);
 
 export interface AppServer {
   url: string;
@@ -90,6 +104,9 @@ const NOT_BUILT = `<!doctype html><meta charset="utf-8"><title>Pipdo</title>
 <body style="font:15px 'Segoe UI',system-ui;padding:48px;color:#1c1f1d;background:#f7f6f2">
 <h1 style="font-size:20px">The app window is not built yet</h1>
 <p>Run <code>npm run app:build</code> once, then <code>npm run app</code>.</p></body>`;
+
+/** What people call the AI app that sent a task; MCP clients introduce themselves by package name. */
+const clientName = (said: string) => (/^claude[-_ ]?code/i.test(said) ? 'Claude Code' : /^claude/i.test(said) ? 'Claude' : /^codex/i.test(said) ? 'Codex' : said || 'an AI app');
 
 const isLoopbackUrl = (url: string) => ['127.0.0.1', 'localhost', '[::1]'].includes(new URL(url).hostname);
 
@@ -144,7 +161,7 @@ function providerDestination(pc: ProviderConfig): string {
     case 'opencode':
       return (pc.model ?? '').startsWith('openrouter/') ? 'OpenRouter, through OpenCode' : 'OpenCode Zen, through OpenCode';
     case 'openai-compatible': {
-      if (pc.local) return 'this laptop';
+      if (pc.local) return 'this PC';
       const host = pc.baseUrl ? new URL(pc.baseUrl).hostname : '';
       if (host.includes('openrouter')) return 'OpenRouter';
       if (host.includes('googleapis')) return 'Google, Gemini API';
@@ -155,8 +172,18 @@ function providerDestination(pc: ProviderConfig): string {
   }
 }
 
+function showInExplorer(folder: string): Promise<void> {
+  if (process.platform !== 'win32') throw new HttpError(404, 'This needs File Explorer, which is only on Windows.');
+  return new Promise((done, reject) => {
+    const child = spawn('explorer.exe', [folder], { detached: true, stdio: 'ignore' });
+    child.once('error', () => reject(new HttpError(500, 'Could not open File Explorer.')));
+    child.once('spawn', () => { child.unref(); done(); });
+  });
+}
+
 export async function createAppServer(o: AppServerOptions): Promise<AppServer> {
   const home = resolve(o.home);
+  const openFolder = o.openFolder ?? showInExplorer;
   const uiDir = resolve(o.uiDir ?? join(REPO, 'apps', 'desktop', 'dist'));
   const tokenBuf = Buffer.from(o.token);
 
@@ -182,7 +209,6 @@ export async function createAppServer(o: AppServerOptions): Promise<AppServer> {
   const workspaces = () => [...new Set([...workflows.values()].map((w) => w.workspace))];
 
   // ---- live state ----
-  let microphone: AbortController | null = null;
   const clients = new Set<ServerResponse>();
   let active: { view: ActiveView; controller: AbortController } | null = null;
   let signIn: SignInView | null = null;
@@ -197,7 +223,10 @@ export async function createAppServer(o: AppServerOptions): Promise<AppServer> {
 
   // ---- screen agent and connections ----
   const agent =
-    o.agent === false ? null : createAgentService({ home, canOpenQuick: o.shortcuts ? () => !active && !microphone && signIn?.state !== 'open' : undefined, hubConfig: o.hubConfig, broadcast, startHelper: o.agent?.startHelper, makeBrain: o.agent?.makeBrain, warm: o.agent?.warm, listGapMs: o.agent?.listGapMs });
+    o.agent === false ? null : createAgentService({ home, canOpenQuick: o.shortcuts ? () => !active && signIn?.state !== 'open' : undefined, hubConfig: o.hubConfig, broadcast, startHelper: o.agent?.startHelper, makeBrain: o.agent?.makeBrain, warm: o.agent?.warm, listGapMs: o.agent?.listGapMs, listModels: o.agent?.listModels, routines: o.agent?.routines });
+  const updates = new Updates(join(resolveDataDir(loadConfig(o.hubConfig).config), 'agent', 'updates.json'), () => broadcast({ type: 'updates' }), o.updates?.fetch, o.updates?.version);
+  if (o.updates?.auto !== false && o.shortcuts) updates.start();
+  if (o.quiet) void agent?.tuckAway().catch(() => {});
   const needAgent = () => {
     if (!agent) throw new HttpError(503, 'The screen agent is off in this build.');
     return agent;
@@ -568,12 +597,54 @@ export async function createAppServer(o: AppServerOptions): Promise<AppServer> {
     return b.length === tokenBuf.length && timingSafeEqual(b, tokenBuf);
   };
 
+  // ---- MCP: a second, narrower secret, published only while you allow MCP clients ----
+  const mcpFile = o.mcpEndpointFile ?? endpointFile();
+  const mcpToken = Buffer.from(randomBytes(24).toString('base64url'));
+  let mcpOn = false;
+  const mcpTokenOk = (v: unknown) => {
+    if (!mcpOn || typeof v !== 'string') return false;
+    const b = Buffer.from(v);
+    return b.length === mcpToken.length && timingSafeEqual(b, mcpToken);
+  };
+  function syncMcp(): void {
+    try {
+      mcpOn = readConnections(resolveDataDir(loadConfig(o.hubConfig).config)).mcpAccess === true && !!agent;
+    } catch {
+      mcpOn = false;
+    }
+    try {
+      if (mcpOn) {
+        mkdirSync(dirname(mcpFile), { recursive: true });
+        const tmp = `${mcpFile}.${process.pid}.tmp`;
+        writeFileSync(tmp, `${JSON.stringify({ url: `http://127.0.0.1:${port}`, token: mcpToken.toString(), pid: process.pid, startedAt: new Date().toISOString() })}\n`, { mode: 0o600 });
+        renameSync(tmp, mcpFile);
+      } else dropMcp();
+    } catch {
+      /* the switch still decides; a client just cannot find us */
+    }
+  }
+  /** Remove the endpoint only if it is ours (another Pipdo may have taken over). */
+  function dropMcp(): void {
+    if (readEndpoint(mcpFile)?.token === mcpToken.toString()) rmSync(mcpFile, { force: true });
+  }
+  syncMcp();
+
   async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> {
     const url = new URL(req.url ?? '/', 'http://127.0.0.1');
     // DNS rebinding guard: only our own host names.
     if (!hosts.has(req.headers.host ?? '')) return json(res, 403, { error: 'Wrong host.' });
+    if (url.pathname.startsWith('/api/') && req.headers['x-pipdo-mcp'] !== undefined) {
+      if (!mcpTokenOk(req.headers['x-pipdo-mcp'])) return json(res, 401, { error: 'MCP access is off. Switch it on in Pipdo → Connections.' });
+      // Web pages always send Origin; MCP clients run outside the browser and never do.
+      if (req.headers.origin !== undefined) return json(res, 403, { error: 'Not from a web page.' });
+      if (!MCP_ROUTES.has(`${req.method} ${url.pathname}`)) return json(res, 403, { error: 'MCP clients can only start, follow, answer and stop tasks.' });
+      if (req.method !== 'GET' && !String(req.headers['content-type'] ?? '').startsWith('application/json')) return json(res, 415, { error: 'Send JSON.' });
+      const said = String(req.headers['x-pipdo-client'] ?? '').replace(/[^\w .()-]/g, '').slice(0, 40);
+      const via = clientName(said);
+      return api(req, res, url, via);
+    }
     if (url.pathname.startsWith('/api/')) {
-      if (!tokenOk(req.headers['x-cmj-token'])) return json(res, 401, { error: 'Open Pipdo from its launcher (npm run app).' });
+      if (!tokenOk(req.headers['x-cmj-token'])) return json(res, 401, { error: 'Open Pipdo from the Start menu.' });
       if (req.method !== 'GET') {
         if (!origins.has(String(req.headers.origin ?? ''))) return json(res, 403, { error: 'Requests must come from the app window.' });
         if (!String(req.headers['content-type'] ?? '').startsWith('application/json')) return json(res, 415, { error: 'Send JSON.' });
@@ -584,7 +655,7 @@ export async function createAppServer(o: AppServerOptions): Promise<AppServer> {
     return serveStatic(res, url.pathname);
   }
 
-  async function api(req: IncomingMessage, res: ServerResponse, url: URL): Promise<void> {
+  async function api(req: IncomingMessage, res: ServerResponse, url: URL, via: string | null = null): Promise<void> {
     const p = url.pathname;
     const m = req.method;
     if (m === 'GET' && p === '/api/overview') return json(res, 200, overview());
@@ -612,6 +683,8 @@ export async function createAppServer(o: AppServerOptions): Promise<AppServer> {
       a.warm();
       return json(res, 200, a.view());
     }
+    if (m === 'GET' && p === '/api/routines') return json(res, 200, await needAgent().routines.view());
+    if (m === 'GET' && p === '/api/updates') return json(res, 200, updates.view());
     if (m === 'GET' && p === '/api/apps') return json(res, 200, { apps: await needAgent().apps() });
     if (m === 'GET' && p === '/api/connections') return json(res, 200, await needAgent().connections(url.searchParams.get('refresh') === '1'));
 
@@ -624,46 +697,22 @@ export async function createAppServer(o: AppServerOptions): Promise<AppServer> {
     if (p === '/api/agent/pin') {
       return json(res, 200, { pins: needAgent().pin(body) });
     }
-    if (p === '/api/agent/dictate') {
-      const view = needAgent().view();
-      if (microphone || active || view.running || view.list?.state === 'running') {
-        throw new HttpError(409, 'Wait for the current task or recording to finish.');
-      }
-      if (res.destroyed) return;
-      const ctl = new AbortController();
-      microphone = ctl;
-      res.once('close', () => ctl.abort());
-      try {
-        const text = await dictate(ctl.signal, (language) => {
-          // The UI switches from Starting to Listening only when Windows opens the mic.
-          res.writeHead(200, { ...SECURITY_HEADERS, 'cache-control': 'no-store', 'content-type': 'application/json', 'x-speech-language': language });
-          res.flushHeaders();
-        });
-        res.end(JSON.stringify({ text }));
-      } catch (error) {
-        if (!ctl.signal.aborted) {
-          const payload = { error: (error as Error).message };
-          if (res.headersSent) res.end(JSON.stringify(payload));
-          else json(res, 503, payload);
-        }
-      } finally {
-        microphone = null;
-      }
-      return;
+    if (p === '/api/agent/voice') {
+      await needAgent().setVoice(body);
+      return json(res, 200, { ok: true });
     }
-    if (microphone && ['/api/agent/run', '/api/agent/list', '/api/runs'].includes(p)) {
+    if (p === '/api/agent/listen') {
+      if (body.on === true && active) throw new HttpError(409, 'Wait for the current routine to finish.');
+      await needAgent().listen(body);
+      return json(res, 200, { ok: true });
+    }
+    if (p === '/api/updates') return json(res, 200, await updates.set(body));
+    if (agent?.listening() && ['/api/agent/run', '/api/agent/list', '/api/runs'].includes(p)) {
       throw new HttpError(409, 'Finish voice input first.');
     }
     if (p === '/api/source-folder') {
-      // Only reveal the installed project folder. No request data is passed to Explorer.
-      if (process.platform !== 'win32' || !existsSync(join(REPO, 'apps', 'desktop', 'src'))) {
-        throw new HttpError(404, 'The Windows source folder is unavailable.');
-      }
-      await new Promise<void>((resolve, reject) => {
-        const child = spawn('explorer.exe', [REPO], { detached: true, stdio: 'ignore' });
-        child.once('error', () => reject(new HttpError(500, 'Could not open File Explorer.')));
-        child.once('spawn', () => { child.unref(); resolve(); });
-      });
+      // Only the folder Pipdo runs from. No request data is passed to Explorer.
+      await openFolder(REPO);
       return json(res, 200, { ok: true });
     }
     if (p === '/api/runs') {
@@ -697,12 +746,53 @@ export async function createAppServer(o: AppServerOptions): Promise<AppServer> {
     }
     const testMatch = /^\/api\/models\/([a-z0-9-]+)\/test$/.exec(p);
     if (testMatch) return json(res, 200, await testModel(testMatch[1] as string));
-    if (p === '/api/agent/run') return json(res, 202, await needAgent().run(body));
+    if (p === '/api/agent/run') {
+      // Only the server says who asked; a body cannot claim it.
+      if (via) body.via = via;
+      else delete body.via;
+      return json(res, 202, await needAgent().run(body));
+    }
     if (p === '/api/agent/list') return json(res, 202, await needAgent().runList(body));
-    if (p === '/api/agent/stop') return needAgent().stop() ? json(res, 202, { ok: true }) : json(res, 409, { error: 'Nothing is running.' });
+    if (p === '/api/routines') return json(res, 201, needAgent().routines.add(body));
+    if (p === '/api/routines/startup') {
+      await needAgent().routines.setStartup(body.on === true);
+      return json(res, 200, { ok: true });
+    }
+    const routineMatch = /^\/api\/routines\/([0-9a-f-]{36})(?:\/(run|remove))?$/.exec(p);
+    if (routineMatch) {
+      const r = needAgent().routines;
+      const id = routineMatch[1] as string;
+      if (routineMatch[2] === 'run') {
+        if (active) throw new HttpError(409, 'Wait for the current routine to finish.');
+        if (agent?.listening()) throw new HttpError(409, 'Finish voice input first.');
+        const { v, finished } = await r.run(id);
+        void finished.catch(() => {});
+        return json(res, 202, v);
+      }
+      if (routineMatch[2] === 'remove') {
+        r.remove(id);
+        return json(res, 200, { ok: true });
+      }
+      return json(res, 200, r.update(id, body));
+    }
+    if (p === '/api/agent/stop') return needAgent().stop(via ?? undefined) ? json(res, 202, { ok: true }) : json(res, 409, { error: 'Nothing is running.' });
+    if (p === '/api/agent/pause' || p === '/api/agent/continue') {
+      await needAgent().pause(p === '/api/agent/pause', via ? 'mcp' : 'app');
+      return json(res, 200, { ok: true });
+    }
     if (p === '/api/agent/steer') {
       needAgent().steer(typeof body.text === 'string' ? body.text : '');
       return json(res, 200, { ok: true });
+    }
+    if (p === '/api/connections/models') {
+      const age = body.maxAgeMinutes;
+      await needAgent().refreshModels(typeof age === 'number' && age >= 0 ? age * 60_000 : 0);
+      return json(res, 200, needAgent().view());
+    }
+    if (p === '/api/connections/mcp') {
+      needAgent().setMcp(body.on === true);
+      syncMcp();
+      return json(res, 200, { ok: true, on: mcpOn });
     }
     if (p === '/api/connections/paid') {
       needAgent().setPaid(body.on === true);
@@ -758,8 +848,9 @@ export async function createAppServer(o: AppServerOptions): Promise<AppServer> {
       if (up) practice = { url: wanted.origin, server: null as unknown as Server };
       else {
         const { startPortal } = await import('../../runner/fixtures/portal.ts');
-        const p = await startPortal(Number(wanted.port));
-        practice = { url: p.url, server: p.server };
+        // Another program may hold the port. Only the practice routine needs it, so the app opens anyway.
+        const p = await startPortal(Number(wanted.port)).catch(() => null);
+        if (p) practice = { url: p.url, server: p.server };
       }
     }
   }
@@ -769,8 +860,14 @@ export async function createAppServer(o: AppServerOptions): Promise<AppServer> {
     port,
     practiceUrl: practice?.url ?? null,
     close: async () => {
-      microphone?.abort();
+      updates.stop();
       active?.controller.abort();
+      mcpOn = false;
+      try {
+        dropMcp();
+      } catch {
+        /* already gone */
+      }
       agent?.close();
       for (const c of clients) c.end();
       clients.clear();

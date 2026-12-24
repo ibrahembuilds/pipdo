@@ -166,7 +166,7 @@ export async function runWorkflow(o: RunOptions): Promise<RunOutcome> {
         throw new StepError('report_invalid', v.problems.slice(0, 4).map((p) => p.message).join(' '), {
           action: missing
             ? 'If the portal renamed a column, update the column mapping in the workflow (as a new revision), then resume.'
-            : 'Check the export on the portal. Resume with --redo export to download it again.',
+            : 'Check the export on the portal, then download it again.',
         });
       }
       const t = summarize(v.rows, wf.rules);
@@ -174,7 +174,7 @@ export async function runWorkflow(o: RunOptions): Promise<RunOutcome> {
         const shown = parseDecimal(exported.displayedTotal);
         if (shown === undefined || shown !== t.spend) {
           throw new StepError('total_mismatch', `The portal shows total spend ${exported.displayedTotal}, but the CSV adds up to ${formatUnits(t.spend)}.`, {
-            action: 'The export may be incomplete. Resume with --redo export to download it again.',
+            action: 'The export may be incomplete. Download it again.',
           });
         }
       }

@@ -172,12 +172,15 @@ export function startPortal(port = 4777): Promise<{ server: Server; url: string;
       res.end(e.message);
     });
   });
-  return new Promise((resolve) =>
+  return new Promise((resolve, reject) => {
+    // Without this, a port that is already taken would leave the caller waiting forever.
+    server.once('error', reject);
     server.listen(port, '127.0.0.1', () => {
+      server.off('error', reject);
       const actual = (server.address() as { port: number }).port;
       resolve({ server, url: `http://127.0.0.1:${actual}`, state });
-    }),
-  );
+    });
+  });
 }
 
 if (import.meta.main) {

@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
-import type { ConnectionsView, ConnectionView } from '../api.ts';
+import type { ConnectionsView, ConnectionView, ModelOption } from '../api.ts';
 import { get, post } from '../api.ts';
-import { IconCheck, IconCursor, IconKey, IconRefresh } from '../icons.tsx';
+import { IconCheck, IconCursor, IconExternal, IconKey, IconRefresh } from '../icons.tsx';
 import { useApp } from '../store.tsx';
 import { Logo } from '../ui.tsx';
-import { effortName, ModelEffort, modelLine } from '../tune.tsx';
+import { McpPanel } from '../mcp.tsx';
+import { effortName, ModelEffort, modelLine, ModelOptions } from '../tune.tsx';
 
 const GROUPS: { how: ConnectionView['how']; title: string; note: string }[] = [
   {
@@ -20,8 +21,8 @@ const GROUPS: { how: ConnectionView['how']; title: string; note: string }[] = [
   },
   {
     how: 'local',
-    title: 'On this laptop',
-    note: 'Models you run yourself. Nothing leaves the laptop.',
+    title: 'On this PC',
+    note: 'Models you run yourself. Nothing leaves your PC.',
   },
 ];
 
@@ -36,7 +37,7 @@ const BILLING: Record<ConnectionView['billing'], string> = {
   subscription: 'Your plan',
   'per-token': 'Pay per use',
   free: 'Free',
-  local: 'On this laptop',
+  local: 'On this PC',
 };
 
 const sentence = (s: string) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : s);
@@ -57,17 +58,18 @@ function Switch({ on, label, onChange, disabled }: { on: boolean; label: string;
   );
 }
 
-function ModelField({ id, label, field, value, placeholder, onSaved }: { id: string; label: string; field: 'model' | 'agentModel'; value: string; placeholder: string; onSaved: () => void }) {
+function ModelField({ id, label, field, value, placeholder, options = [], onSaved, onClose }: { id: string; label: string; field: 'model' | 'agentModel'; value: string; placeholder: string; options?: ModelOption[]; onSaved: () => void; onClose?: () => void }) {
   const { toast } = useApp();
   const [v, setV] = useState(value);
   useEffect(() => setV(value), [value]);
   const save = async (e?: FormEvent) => {
     e?.preventDefault();
-    if (v.trim() === value) return;
+    if (v.trim() === value) return onClose?.();
     try {
       await post(`/api/connections/${id}`, { [field]: v.trim() || null });
       toast(`${label} saved.`, 'ok');
       onSaved();
+      onClose?.();
     } catch (err) {
       toast((err as Error).message, 'error');
       setV(value);
@@ -76,8 +78,45 @@ function ModelField({ id, label, field, value, placeholder, onSaved }: { id: str
   return (
     <form className="field" onSubmit={save}>
       <label htmlFor={`${id}-${field}`}>{label}</label>
-      <input id={`${id}-${field}`} className="input figure" value={v} placeholder={placeholder} onChange={(e) => setV(e.target.value)} onBlur={() => void save()} spellCheck={false} autoComplete="off" />
+      <input id={`${id}-${field}`} className="input figure" value={v} placeholder={placeholder} onChange={(e) => setV(e.target.value)} onBlur={() => void save()} spellCheck={false} autoComplete="off" list={options.length ? `${id}-${field}-list` : undefined} />
+      {options.length ? (
+        <datalist id={`${id}-${field}-list`}>
+          {options.map((m) => (
+            <option key={m.id} value={m.id}>
+              {m.name}
+            </option>
+          ))}
+        </datalist>
+      ) : null}
     </form>
+  );
+}
+
+/** The live list for the screen. A name that is not on it can still be typed. */
+function ScreenModelField({ c, onSaved }: { c: ConnectionView; onSaved: () => void }) {
+  const { toast } = useApp();
+  const [typing, setTyping] = useState(false);
+  const s = c.screen;
+  if (typing || !s.models.length) return <ModelField id={c.id} label="Model for the screen" field="agentModel" value={s.model ?? ''} placeholder="A model that sees images" onSaved={onSaved} onClose={() => setTyping(false)} />;
+  const change = async (v: string) => {
+    if (v === '?') return setTyping(true);
+    try {
+      await post(`/api/connections/${c.id}`, { agentModel: v || null });
+      toast(v ? `${c.name} will use ${s.models.find((m) => m.id === v)?.name ?? v} on the screen.` : `${c.name} will use the newest model on its own.`, 'ok');
+      onSaved();
+    } catch (err) {
+      toast((err as Error).message, 'error');
+    }
+  };
+  return (
+    <div className="field">
+      <label htmlFor={`${c.id}-screen`}>Model for the screen</label>
+      <select id={`${c.id}-screen`} className="input figure" value={s.model ?? ''} onChange={(e) => void change(e.target.value)}>
+        <option value="">Automatic{s.defaultModel ? ` · ${s.models.find((m) => m.id === s.defaultModel)?.name ?? s.defaultModel}` : ''}</option>
+        <ModelOptions models={s.models} />
+        <option value="?">Another model…</option>
+      </select>
+    </div>
   );
 }
 
@@ -144,6 +183,7 @@ function Card({ c, isAgent, reload }: { c: ConnectionView; isAgent: boolean; rel
 
   const st = STATUS[c.status];
   const needsKey = c.how === 'key' && !c.hasKey && !c.keyFromEnv;
+  const missing = c.how === 'signin' && !c.installed;
   return (
     <li className="conn" data-status={c.status} data-agent={isAgent || undefined}>
       <div className="conn-logo">
@@ -196,6 +236,11 @@ function Card({ c, isAgent, reload }: { c: ConnectionView; isAgent: boolean; rel
               <button type="submit" className="btn btn-sm btn-primary" disabled={!key.trim() || busy === 'key'}>
                 {busy === 'key' ? 'Saving…' : 'Save key'}
               </button>
+              {c.getUrl ? (
+                <a className="btn btn-sm btn-quiet" href={c.getUrl} target="_blank" rel="noopener noreferrer">
+                  Get a key <IconExternal />
+                </a>
+              ) : null}
             </form>
           )
         ) : null}
@@ -218,7 +263,17 @@ function Card({ c, isAgent, reload }: { c: ConnectionView; isAgent: boolean; rel
 
         {c.enabled && !needsKey ? (
           <div className="conn-actions">
-            {c.how === 'signin' ? (
+            {missing && c.getUrl ? (
+              <a className="btn btn-sm btn-primary" href={c.getUrl} target="_blank" rel="noopener noreferrer">
+                Get {c.getName} <IconExternal />
+              </a>
+            ) : null}
+            {c.how === 'local' && c.status === 'not-ready' && c.getUrl ? (
+              <a className="btn btn-sm" href={c.getUrl} target="_blank" rel="noopener noreferrer">
+                Get {c.getName} <IconExternal />
+              </a>
+            ) : null}
+            {c.how === 'signin' && !missing ? (
               <button
                 type="button"
                 className={`btn btn-sm ${c.status === 'not-ready' ? 'btn-primary' : ''}`}
@@ -228,10 +283,12 @@ function Card({ c, isAgent, reload }: { c: ConnectionView; isAgent: boolean; rel
                 Sign in
               </button>
             ) : null}
-            <button type="button" className="btn btn-sm" onClick={() => void test()} disabled={!!busy || c.status === 'blocked'}>
-              {busy === 'test' ? 'Testing…' : 'Test'}
-            </button>
-            {c.canDrive ? (
+            {missing ? null : (
+              <button type="button" className="btn btn-sm" onClick={() => void test()} disabled={!!busy || c.status === 'blocked'}>
+                {busy === 'test' ? 'Testing…' : 'Test'}
+              </button>
+            )}
+            {missing ? null : c.canDrive ? (
               <button
                 type="button"
                 className="btn btn-sm btn-quiet"
@@ -271,11 +328,11 @@ function Card({ c, isAgent, reload }: { c: ConnectionView; isAgent: boolean; rel
           <details className="conn-more">
             <summary>
               Model and effort
-              {c.canDrive ? <span className="conn-more-now figure">{modelLine(c.screen.model ?? c.screen.defaultModel ?? c.model, c.screen.effort ?? c.screen.defaultEffort) || 'default'}</span> : null}
+              {c.canDrive ? <span className="conn-more-now figure">{modelLine(c.screen.modelName ?? c.model, c.screen.effort ?? c.screen.defaultEffort) || 'default'}</span> : null}
             </summary>
             <div className="conn-fields">
-              <ModelField id={c.id} label="Model for questions" field="model" value={c.model === 'default' ? '' : c.model} placeholder="Service default" onSaved={reload} />
-              <ModelField id={c.id} label="Model for the screen" field="agentModel" value={c.agentModel ?? ''} placeholder={c.canDrive ? 'Same as above' : 'A model that sees images'} onSaved={reload} />
+              <ModelField id={c.id} label="Model for questions" field="model" value={c.model === 'default' ? '' : c.model} placeholder="Service default" options={c.screen.models} onSaved={reload} />
+              <ScreenModelField c={c} onSaved={reload} />
               {c.screen.efforts.length ? <EffortField c={c} onSaved={reload} /> : null}
             </div>
           </details>
@@ -338,7 +395,7 @@ export function Connections() {
                   <ModelEffort id={agent.id} name={agent.name} s={agent.screen} onSaved={() => void load()} />
                 </span>
               ) : (
-                <span className="muted">Nothing yet. Connect one below.</span>
+                <span className="muted">Nothing yet. Connect one AI below. Claude is the easiest to start with.</span>
               )}
             </div>
             <div className="conn-summary-side">
@@ -378,6 +435,8 @@ export function Connections() {
               </section>
             );
           })}
+
+          <McpPanel m={view.mcp} onChanged={() => void load()} />
         </>
       )}
     </div>

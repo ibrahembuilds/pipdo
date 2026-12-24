@@ -86,7 +86,7 @@ export class ClaudeSession implements Brain {
     this.model = opts.model ?? 'default';
     this.effort = opts.effort ?? null;
     const r = resolveExecutable('claude', { explicit: opts.command, fallbacks: claudeFallbacks() });
-    if (!r.path) throw new BrainError('Claude Code is not installed. Install it from claude.com/code and sign in once.');
+    if (!r.path) throw new BrainError('Claude Code isn’t installed on this PC. Open Connections to install it and sign in once.');
     mkdirSync(opts.workDir, { recursive: true });
     const args = [
       '-p', '--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose', '--include-partial-messages',
@@ -344,7 +344,7 @@ abstract class CliBrain implements Brain {
 export class CodexBrain extends CliBrain {
   protected async run(images: string[], prompt: string, signal: AbortSignal): Promise<string> {
     const r = resolveExecutable('codex', { explicit: this.command });
-    if (!r.path) throw new BrainError('The Codex CLI is not installed.');
+    if (!r.path) throw new BrainError('Codex isn’t installed on this PC. Open Connections to install it and sign in once.');
     const outFile = join(this.workDir, `answer-${process.pid}-${Date.now()}.txt`);
     const args = ['exec', ...images.flatMap((f) => ['-i', f]), '--sandbox', 'read-only', '--skip-git-repo-check', '--ephemeral', '--json', '-o', outFile, '-C', this.workDir];
     if (this.model !== 'default') args.push('-m', this.model);
@@ -367,7 +367,7 @@ export class CodexBrain extends CliBrain {
 export class OpenCodeBrain extends CliBrain {
   protected async run(images: string[], prompt: string, signal: AbortSignal): Promise<string> {
     const r = resolveExecutable('opencode', { explicit: this.command });
-    if (!r.path) throw new BrainError('OpenCode is not installed.');
+    if (!r.path) throw new BrainError('OpenCode isn’t installed on this PC. Open Connections to install it.');
     const args = ['run', '-m', this.model, '--format', 'json', '--agent', 'plan', '--pure', ...images.flatMap((f) => ['-f', f])];
     if (this.effort) args.push('--variant', this.effort);
     const res = await runProcess(r.path, { args, stdin: prompt, cwd: this.workDir, timeoutMs: 180_000, signal });
@@ -392,18 +392,26 @@ export function agentModel(pc: ProviderConfig): string | null {
   return pc.model ?? null;
 }
 
-/** Effort levels each kind of service accepts, lowest first. */
+/** Effort levels to offer for each kind of service while it has not said which ones a model takes, lowest first. */
 export const EFFORTS: Record<ProviderConfig['type'], string[]> = {
   'claude-code': ['low', 'medium', 'high', 'xhigh', 'max'],
-  codex: ['minimal', 'low', 'medium', 'high'],
+  codex: ['low', 'medium', 'high'],
   opencode: ['minimal', 'high', 'max'],
   'openai-compatible': ['low', 'medium', 'high'],
+};
+
+/** Every level a kind of service understands; which ones a model takes comes from its live list. */
+const ACCEPTS: Record<ProviderConfig['type'], string[]> = {
+  'claude-code': EFFORTS['claude-code'],
+  codex: ['minimal', 'low', 'medium', 'high', 'xhigh', 'max'],
+  opencode: ['minimal', 'low', 'medium', 'high', 'xhigh', 'max'],
+  'openai-compatible': ['minimal', 'low', 'medium', 'high'],
 };
 
 /** The effort the agent uses with this service, or null for the service's own default. */
 export function agentEffort(pc: ProviderConfig): string | null {
   const e = pc.agentEffort;
-  return e && EFFORTS[pc.type]?.includes(e) ? e : null;
+  return e && ACCEPTS[pc.type]?.includes(e) ? e : null;
 }
 
 /** Gemini models are trained to point on a 0-1000 grid. */

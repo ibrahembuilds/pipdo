@@ -32,6 +32,15 @@ export function claudeFallbacks(): string[] {
   ];
 }
 
+/** True only when `claude auth status` clearly says no account is signed in. Older versions without it count as signed in. */
+export function signedOut(stdout: string): boolean {
+  try {
+    return (JSON.parse(stdout.trim()) as { loggedIn?: unknown }).loggedIn === false;
+  } catch {
+    return false;
+  }
+}
+
 /** Parse `claude -p --output-format json` output. */
 export function parseClaudeJson(providerId: string, stdout: string): { text: string; model: string; usage: Usage } {
   let data: Record<string, unknown>;
@@ -88,6 +97,9 @@ export function createClaudeCode(cfg: ClaudeCodeConfig): Provider {
       if (!r.path) return { ok: false, detail: ['Claude Code not found.', ...r.notes].join(' ') };
       const v = await runProcess(r.path, { args: ['--version'], timeoutMs: 20_000 }).catch((e: Error) => ({ code: -1, stdout: '', stderr: e.message }));
       if (v.code !== 0) return { ok: false, detail: `found ${r.path} but it did not start: ${v.stderr.trim().slice(0, 200)}` };
+      // Claude Code answers this itself; only its yes or no is read, never a token.
+      const s = await runProcess(r.path, { args: ['auth', 'status'], timeoutMs: 20_000 }).catch(() => null);
+      if (s && signedOut(s.stdout)) return { ok: false, detail: 'found Claude Code but not logged in' };
       const apiKeyNote = process.env.ANTHROPIC_API_KEY ? ' ANTHROPIC_API_KEY is set, so calls bill that key, not the subscription.' : '';
       const notes = r.notes.length ? ` (${r.notes.join('; ')})` : '';
       return { ok: true, detail: `${v.stdout.trim()} at ${r.path}${notes}${apiKeyNote}` };

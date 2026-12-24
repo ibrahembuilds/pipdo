@@ -7,7 +7,7 @@ import { agentEffort, ChatApiBrain, EFFORTS } from '../src/brains.ts';
 test('effort is only passed on when the service takes that level', () => {
   assert.equal(agentEffort({ id: 'c', type: 'claude-code', agentEffort: 'xhigh' }), 'xhigh');
   assert.equal(agentEffort({ id: 'c', type: 'claude-code', agentEffort: 'minimal' }), null, 'Claude has no minimal level');
-  assert.equal(agentEffort({ id: 'x', type: 'codex', agentEffort: 'max' }), null, 'Codex has no max level');
+  assert.equal(agentEffort({ id: 'x', type: 'codex', agentEffort: 'ultra' }), null, 'Codex has no such level');
   assert.equal(agentEffort({ id: 'o', type: 'opencode', agentEffort: 'high' }), 'high');
   assert.equal(agentEffort({ id: 'g', type: 'openai-compatible' }), null);
   for (const levels of Object.values(EFFORTS)) assert.ok(levels.length >= 3);

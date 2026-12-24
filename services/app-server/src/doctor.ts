@@ -50,11 +50,11 @@ async function reachable(url: string): Promise<boolean> {
 
 const isLoopback = (url: string) => ['127.0.0.1', 'localhost', '[::1]'].includes(new URL(url).hostname);
 
-/** Read-only health checks, in plain words, each with what to do when it fails. Nothing here changes the laptop. */
+/** Read-only health checks, in plain words, each with what to do when it fails. Nothing here changes the PC. */
 export async function runDoctor(o: { home: string; workflows: Workflow[]; loadErrors: string[] }): Promise<DoctorCheck[]> {
   const checks: DoctorCheck[] = [];
   const major = Number(process.versions.node.split('.')[0]);
-  checks.push({ id: 'node', label: 'Node.js', ok: major >= 24, detail: `Version ${process.versions.node}`, fix: major >= 24 ? undefined : 'Install Node.js 24 or later.' });
+  checks.push({ id: 'node', label: 'Node.js', ok: major >= 24, detail: `Version ${process.versions.node}`, fix: major >= 24 ? undefined : 'Install the latest Pipdo from pipdo.site. It brings the right version.' });
 
   const edge = findEdge();
   checks.push({ id: 'edge', label: 'Microsoft Edge', ok: !!edge, detail: edge ?? 'Not found', fix: edge ? undefined : 'Install Microsoft Edge. Downloads use its own separate profile.' });
@@ -66,7 +66,7 @@ export async function runDoctor(o: { home: string; workflows: Workflow[]; loadEr
   } catch {
     /* reported below */
   }
-  checks.push({ id: 'sqlite', label: 'Run history store', ok: sqliteOk, detail: sqliteOk ? 'Built-in SQLite works' : 'SQLite is not available', fix: sqliteOk ? undefined : 'Use Node.js 24 or later.' });
+  checks.push({ id: 'sqlite', label: 'Run history store', ok: sqliteOk, detail: sqliteOk ? 'Built-in SQLite works' : 'SQLite is not available', fix: sqliteOk ? undefined : 'Install the latest Pipdo from pipdo.site.' });
 
   const windir = process.env.WINDIR ?? 'C:\\Windows';
   const notepad = existsSync(join(windir, 'notepad.exe')) || existsSync(join(windir, 'System32', 'notepad.exe'));
@@ -89,7 +89,7 @@ export async function runDoctor(o: { home: string; workflows: Workflow[]; loadEr
       label: `${wf.name}: report site`,
       ok: up,
       detail: up ? `${new URL(wf.source.url).origin} answers` : `${new URL(wf.source.url).origin} does not answer`,
-      fix: up ? undefined : practice ? 'The practice portal is off. Start the app with npm run app, which starts it.' : 'Check the internet connection and the portal address.',
+      fix: up ? undefined : practice ? 'The practice site is off. Close Pipdo and open it again. If it stays off, another program is using its port.' : 'Check the internet connection and the portal address.',
     });
     const out = resolveHome(o.home, wf.output.folder);
     const w = writableFolder(out);

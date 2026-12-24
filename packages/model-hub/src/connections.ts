@@ -25,6 +25,8 @@ export interface Connections {
   screenConsent?: Record<string, string>;
   /** You switched on services that charge per use (OpenRouter, a paid Gemini key). */
   allowPaid?: boolean;
+  /** You let MCP clients (Claude Code, Codex) hand tasks to Pipdo. Off unless you switch it on. */
+  mcpAccess?: boolean;
 }
 
 export function connectionsFile(dataDir: string): string {

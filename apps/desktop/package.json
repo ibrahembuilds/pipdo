@@ -1,7 +1,7 @@
 {
   "name": "@copy-my-job/desktop",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.3.0",
   "description": "The Copy My Job app window (React). Served by services/app-server.",
   "type": "module",
   "scripts": {

@@ -92,7 +92,7 @@ export async function exportReport(
   assertOrigin(page, o.allowedOrigins);
   if (await onSignInPage(page, o.source)) {
     throw new StepError('signin_required', 'The portal is asking you to sign in.', {
-      action: 'Run the sign-in command, sign in yourself in the window that opens, then resume. The app never types your password.',
+      action: 'Press Sign in and sign in yourself in the window that opens. Pipdo never types your password.',
     });
   }
 

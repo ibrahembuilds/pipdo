@@ -1,7 +1,7 @@
 {
   "name": "@copy-my-job/app-server",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.3.0",
   "description": "Local loopback server for the desktop app: runs workflows, streams progress, serves the UI.",
   "type": "module",
   "exports": {

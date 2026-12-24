@@ -1,5 +1,5 @@
 // Build a fresh, allowlisted Windows distribution. Never copy the development profile.
-import {cpSync,copyFileSync,mkdirSync,mkdtempSync,writeFileSync,readdirSync} from 'node:fs';
+import {cpSync,copyFileSync,existsSync,mkdirSync,mkdtempSync,readFileSync,writeFileSync,readdirSync} from 'node:fs';
 import {join,resolve} from 'node:path';
 import {execFileSync} from 'node:child_process';
 import {ensureHelper} from '../services/agent/src/helper.ts';
@@ -13,7 +13,7 @@ const copy=(src,dest=src)=>cpSync(src,join(root,dest),{recursive:true,filter:p=>
 for(const file of ['LICENSE','README.md','package.json','config/models.example.json','workflows/campaign-daily.fixture.json',
   'apps/desktop/dist','apps/desktop/public/pipdo.ico','native/win','native/uia','services/runner/fixtures/portal.ts',
   'node_modules/playwright-core','notices/LobeHub.txt']) copy(file);
-for(const dir of ['packages/model-hub','services/agent','services/runner','services/app-server']){
+for(const dir of ['packages/model-hub','services/agent','services/runner','services/app-server','services/mcp']){
   copy(dir+'/package.json');
   for(const f of readdirSync(dir+'/src',{recursive:true})) if(f.endsWith('.ts')) copy(dir+'/src/'+f);
 }
@@ -28,14 +28,13 @@ writeFileSync(join(root,'runtime','LICENSE.txt'),await license.text());
 const win=process.env.SystemRoot;
 execFileSync(join(win,'Microsoft.NET/Framework64/v4.0.30319/csc.exe'),[
   '-nologo','-target:winexe','-optimize+','-define:PORTABLE','-r:System.Windows.Forms.dll',
-  '-r:'+join(win,'Microsoft.NET/assembly/GAC_MSIL/System.Speech/v4.0_4.0.0.0__31bf3856ad364e35/System.Speech.dll'),
   '-win32icon:'+resolve('apps/desktop/public/pipdo.ico'),'-out:'+join(root,'Pipdo.exe'),resolve('native/win/Pipdo.cs')
 ],{windowsHide:true,stdio:'inherit'});
 ensureHelper(root);
 writeFileSync(join(root,'START HERE.txt'),[
  'Pipdo for Windows x64','',
  'Extract the whole ZIP to a writable folder. Double-click Pipdo.exe. Requires Microsoft Edge.',
- 'Press Ctrl+Shift+Space while Pipdo is running. Change this in Home > Settings.',
+ 'Hold Ctrl+Shift+Space in any app while Pipdo is running, and say what you want. Change this in Settings.',
  'Try Open Calculator. For screen AI, select a provider in Connections.',
  'Task text and screen content may go to the provider. Review sensitive actions.',
  'Move your mouse to pause. Press Esc twice to stop.',
@@ -47,6 +46,14 @@ writeFileSync(join(root,'START HERE.txt'),[
 const files=readdirSync(root,{recursive:true});
 if(files.some(p=>/^(?:\.data[\\/](?!bin(?:[\\/]|$))|config[\\/]models\.json|output[\\/])/.test(p))) throw Error('Unexpected data in package');
 const archive=resolve('output/release/Pipdo-Windows-x64.zip');
-execFileSync('tar.exe',['-a','-cf',archive,'-C',stage,'Pipdo'],{windowsHide:true});
+// Windows' own bsdtar: Git Bash's GNU tar reads "C:" in a path as a remote host.
+execFileSync(join(win,'System32','tar.exe'),['-a','-cf',archive,'-C',stage,'Pipdo'],{windowsHide:true});
 console.log(archive);
+// Setup.exe (per-user install, Start menu, uninstaller) when Inno Setup is installed: winget install JRSoftware.InnoSetup
+const iscc=[process.env.ISCC,join(process.env.LOCALAPPDATA??'','Programs/Inno Setup 6/ISCC.exe'),join(process.env['ProgramFiles(x86)']??'','Inno Setup 6/ISCC.exe'),join(process.env.ProgramFiles??'','Inno Setup 6/ISCC.exe')].find(p=>p&&existsSync(p));
+if(iscc){
+  const version=JSON.parse(readFileSync('package.json','utf8')).version;
+  execFileSync(iscc,['/Q','/DSourceDir='+root,'/DOutputDir='+resolve('output/release'),'/DAppVersion='+version,resolve('scripts/installer.iss')],{windowsHide:true,stdio:'inherit'});
+  console.log(resolve('output/release/Pipdo-Setup-x64.exe'));
+}else console.log('Inno Setup not found, so Pipdo-Setup-x64.exe was skipped. Install it with: winget install JRSoftware.InnoSetup');
 

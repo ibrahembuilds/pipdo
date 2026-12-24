@@ -80,6 +80,19 @@ export const IconStop = (p: SVGProps<SVGSVGElement>) => (
     <rect x="6.5" y="6.5" width="11" height="11" rx="2" fill="currentColor" stroke="none" />
   </Icon>
 );
+export const IconPause = (p: SVGProps<SVGSVGElement>) => (
+  <Icon {...p}>
+    <rect x="6.5" y="5.5" width="4" height="13" rx="1.3" fill="currentColor" stroke="none" />
+    <rect x="13.5" y="5.5" width="4" height="13" rx="1.3" fill="currentColor" stroke="none" />
+  </Icon>
+);
+/** Background work: a window with a small gear of activity, the pointer elsewhere. */
+export const IconLayers = (p: SVGProps<SVGSVGElement>) => (
+  <Icon {...p}>
+    <rect x="3.5" y="7.5" width="13" height="10" rx="2" />
+    <path d="M7.5 4.5h11a2 2 0 0 1 2 2v8" />
+  </Icon>
+);
 export const IconPlay = (p: SVGProps<SVGSVGElement>) => (
   <Icon {...p}>
     <path d="M8 5.5v13l10.5-6.5Z" fill="currentColor" stroke="none" />
@@ -183,12 +196,6 @@ export const IconExternal = (p: SVGProps<SVGSVGElement>) => (
 export const IconClip = (p: SVGProps<SVGSVGElement>) => (
   <Icon {...p}>
     <path d="M20 11.5l-7.8 7.8a5 5 0 0 1-7.1-7.1l8.2-8.2a3.4 3.4 0 0 1 4.8 4.8l-8.2 8.2a1.7 1.7 0 0 1-2.4-2.4l7.5-7.5" />
-  </Icon>
-);
-export const IconSpeaker = (p: SVGProps<SVGSVGElement>) => (
-  <Icon {...p}>
-    <path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" />
-    <path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11" />
   </Icon>
 );
 export const IconX = (p: SVGProps<SVGSVGElement>) => (

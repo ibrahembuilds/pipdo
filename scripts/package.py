@@ -4,6 +4,7 @@ from zipfile import ZipFile, ZIP_DEFLATED
 from tarfile import open as taropen
 import hashlib
 import os
+from package_site import package_site
 
 ROOT = Path(__file__).resolve().parents[1]
 os.chdir(ROOT)
@@ -13,6 +14,7 @@ FILES = ['index.html', 'pipdo.py', 'app.js', 'style.css', 'README.md', 'mark.svg
 MAC = OUT / 'Pipdo-Companion-macOS.zip'
 LINUX = OUT / 'Pipdo-Companion-Linux.tar.gz'
 WIN = OUT / 'Pipdo-Windows-x64.zip'
+SETUP = OUT / 'Pipdo-Setup-x64.exe'
 with ZipFile(MAC, 'w', ZIP_DEFLATED) as mac, taropen(LINUX, 'w:gz') as linux:
     for name in FILES + ['LICENSE']:
         source = Path('LICENSE') if name == 'LICENSE' else Path('companion') / name
@@ -32,12 +34,10 @@ with ZipFile(MAC, 'w', ZIP_DEFLATED) as mac, taropen(LINUX, 'w:gz') as linux:
     opener.size = len(script)
     linux.addfile(opener, BytesIO(script))
 
-with ZipFile(OUT.parent / 'Pipdo-Hostinger.zip', 'w', ZIP_DEFLATED) as website:
-    for name in ['index.html','app.js','style.css','mark.svg','balloon.svg','meadow.svg','home.png','preview.png','archivo.woff2','Archivo-LICENSE.txt']:
-        website.write(Path('site') / name, name)
+package_site()
 
 with (OUT / 'SHA256SUMS.txt').open('w',encoding='utf-8',newline='\n') as hashes:
-    for path in (WIN, MAC, LINUX):
+    for path in (SETUP, WIN, MAC, LINUX):
         if path.is_file():
             print(hashlib.sha256(path.read_bytes()).hexdigest(),path.name,sep='  ',file=hashes)
 

@@ -67,6 +67,19 @@ export interface ShownElement {
   focus?: boolean;
   disabled?: boolean;
   password?: boolean;
+  /** Where it is on the real screen. */
+  box: { x: number; y: number; w: number; h: number };
+}
+
+/** The smallest listed control at a point on the real screen. */
+export function elementAt(els: Iterable<ShownElement>, p: { x: number; y: number }): ShownElement | null {
+  let best: ShownElement | null = null;
+  for (const e of els) {
+    const b = e.box;
+    if (p.x < b.x || p.y < b.y || p.x >= b.x + b.w || p.y >= b.y + b.h) continue;
+    if (!best || b.w * b.h < best.box.w * best.box.h) best = e;
+  }
+  return best;
 }
 
 /** Map helper elements (screen pixels) to screenshot pixels; drop anything off this screen. */
@@ -80,7 +93,7 @@ export function shownElements(els: UiElement[], cap: { x: number; y: number; w: 
     if (cx < 0 || cy < 0 || cx >= cap.w || cy >= cap.h) continue;
     // A whole-window document says nothing the screenshot does not.
     if (e.role === 'document' && e.w * e.h > cap.screenW * cap.screenH * 0.5 && !e.focus) continue;
-    out.push({ i: e.i, role: e.role, name: e.name, cx, cy, value: e.value, focus: e.focus, disabled: e.disabled, password: e.password });
+    out.push({ i: e.i, role: e.role, name: e.name, cx, cy, value: e.value, focus: e.focus, disabled: e.disabled, password: e.password, box: { x: e.x, y: e.y, w: e.w, h: e.h } });
   }
   return out;
 }

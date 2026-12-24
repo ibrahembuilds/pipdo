@@ -2,11 +2,11 @@
   "_readme": "Copy this file to config/models.json and edit it. models.json is git-ignored. Keys are never stored here: only the NAME of the environment variable that holds each key.",
   "dataDir": ".data",
   "policy": {
-    "_readme": "This is a TEST policy: free tiers that may train on prompts are allowed. Client workspaces must use allowMayTrain=false.",
+    "_readme": "Free tiers that may train on prompts see the screen only after you agree to it for each one in Connections. Set allowMayTrain to false to block them all. subscriptionDailyCap is the most tasks a day on one plan.",
     "mode": "approved-cloud",
     "allowPaid": false,
     "allowMayTrain": true,
-    "subscriptionDailyCap": 60
+    "subscriptionDailyCap": 200
   },
   "council": {
     "seats": ["claude", "codex", "opencode-free"],
@@ -65,7 +65,7 @@
     {
       "id": "ollama",
       "type": "openai-compatible",
-      "label": "Ollama on this laptop",
+      "label": "Ollama on this PC",
       "baseUrl": "http://127.0.0.1:11434/v1",
       "model": "qwen3:4b",
       "local": true
@@ -73,7 +73,7 @@
     {
       "id": "lmstudio",
       "type": "openai-compatible",
-      "label": "LM Studio on this laptop",
+      "label": "LM Studio on this PC",
       "baseUrl": "http://127.0.0.1:1234/v1",
       "model": "local-model",
       "local": true,

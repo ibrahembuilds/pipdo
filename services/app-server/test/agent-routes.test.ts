@@ -34,10 +34,14 @@ class FakeHelper extends EventEmitter implements ScreenHelper {
   }
   async call<T>(cmd: string, args: Record<string, unknown> = {}): Promise<T> {
     if (cmd === 'shortcut') return { registered: args.key !== 90 } as T;
+    if (cmd === 'session') return { locked: false, idleMs: 60_000 } as T;
     if (cmd === 'foreground') return { window: NOTEPAD } as T;
-    if (cmd === 'fromPoint') return { role: 'button', name: 'Save' } as PointInfo as T;
+    if (cmd === 'fromPoint') return { role: 'button', name: this.els[0]?.name ?? '' } as PointInfo as T;
     if (cmd === 'focused') return { role: 'edit', name: 'Text editor' } as PointInfo as T;
-    if (cmd === 'element') return { exists: true, name: 'Save', x: 100, y: 100, w: 60, h: 30 } as T;
+    if (cmd === 'element') {
+      const e = this.els.find((x) => x.i === args.i);
+      return (e ? { exists: true, ...e } : { exists: false }) as T;
+    }
     this.log.push(`${cmd} ${JSON.stringify(args)}`);
     return {} as T;
   }
@@ -226,6 +230,53 @@ test('a task runs end to end: hides the app, clicks, finishes, and is kept witho
   assert.equal(Object.values(usage)[0]?.claude?.calls, 1, 'one task is one use of the subscription');
 });
 
+test('a routine: saved from a finished task, repeated without AI, kept on this PC, and changed only by you', async () => {
+  type R = import('../src/api-types.ts').RoutineView;
+  const mine = async () => ((await (await api('/api/routines')).json()) as import('../src/api-types.ts').RoutinesView).routines;
+  const before = ((await (await api('/api/agent')).json()) as AgentView).recent[0]!;
+  assert.deepEqual([before.save?.steps, before.save?.routine], [['Click “Save”'], null]);
+  assert.ok(!readFileSync(join(dataDir, 'agent', 'tasks.json'), 'utf8').includes('"save"'), 'steps are not written down until you save them');
+  assert.equal((await api('/api/routines', { method: 'POST', body: '{}', headers: { origin: 'https://evil.example' } })).status, 403);
+  const made = await post('/api/routines', { from: before.id, task: before.task, name: 'Save the note', how: 'steps' });
+  assert.equal(made.status, 201, await made.clone().text());
+  const r = (await made.json()) as R;
+  assert.deepEqual([r.how, r.noAi, r.steps, r.when], ['steps', true, ['Click “Save”'], null]);
+  assert.equal(((await (await api('/api/agent')).json()) as AgentView).recent[0]!.save?.routine?.name, 'Save the note');
+  const calls = () => (Object.values(JSON.parse(readFileSync(join(dataDir, 'usage.json'), 'utf8')) as Record<string, Record<string, { calls: number }>>)[0]?.claude?.calls ?? 0);
+  const used = calls();
+  const ais = brains.length;
+  helper.log.length = 0;
+  const go = (await (await post(`/api/routines/${r.id}/run`, {})).json()) as AgentTaskView;
+  const t = await ended(go.id);
+  assert.deepEqual([t.state, t.repeat, t.brain, t.routine?.name], ['done', 'steps', null, 'Save the note'], JSON.stringify(t));
+  assert.ok(helper.log.some((l) => l.startsWith('click {"x":130,"y":115')), helper.log.join('\n'));
+  assert.deepEqual([calls(), brains.length], [used, ais], 'no AI started, nothing counted');
+  await new Promise((res) => setTimeout(res, 50));
+  assert.deepEqual([(await mine())[0]?.last?.state, (await mine())[0]?.last?.used], ['done', 'steps']);
+
+  // The button has another name now: the AI finishes, and its steps are offered.
+  helper.els = [{ i: 1, role: 'button', name: 'Store', x: 100, y: 100, w: 60, h: 30 }];
+  script = ['click #1', 'done "Stored it"'];
+  const second = await ended(((await (await post(`/api/routines/${r.id}/run`, {})).json()) as AgentTaskView).id);
+  helper.els = [{ i: 1, role: 'button', name: 'Save', x: 100, y: 100, w: 60, h: 30 }];
+  assert.deepEqual([second.state, second.repeat, second.brainLabel], ['done', 'helped', 'Claude'], JSON.stringify(second));
+  assert.ok(second.chat.some((c) => /“Save” is not there. Claude is finishing/.test(c.text)), JSON.stringify(second.chat));
+  assert.equal(calls(), used + 1);
+  assert.ok(brains.at(-1)?.closed, 'its AI session is closed too');
+  await new Promise((res) => setTimeout(res, 50));
+  assert.deepEqual([(await mine())[0]?.offer?.kind, (await mine())[0]?.steps], ['changed', ['Click “Save”']]);
+
+  assert.equal((await post(`/api/routines/${r.id}`, { when: { days: [], at: '09:00' } })).status, 400);
+  assert.equal((await post(`/api/routines/${r.id}`, { when: { days: [1], at: '09:00' } })).status, 200);
+  assert.ok((await mine())[0]?.nextAt);
+  assert.equal((await post(`/api/routines/${r.id}/remove`, {})).status, 200);
+  assert.equal((await post(`/api/routines/${r.id}/run`, {})).status, 404);
+  // Give the daily count back to the tests after this one.
+  const usage = JSON.parse(readFileSync(join(dataDir, 'usage.json'), 'utf8')) as Record<string, Record<string, { calls: number }>>;
+  Object.values(usage)[0]!.claude!.calls = used;
+  writeFileSync(join(dataDir, 'usage.json'), JSON.stringify(usage));
+});
+
 test('Stop ends a running task, notes reach it, and only one task runs at a time', async () => {
   script = ['wait 2000', 'wait 2000', 'wait 2000'];
   const r = await post('/api/agent/run', { task: 'keep looking at the window', mode: 'drive' });
@@ -250,7 +301,7 @@ test('instant tasks need no AI; the daily cap and free-tier consent are enforced
   // Cap of 2: the first test used one, the Stop test another.
   const capped = await post('/api/agent/run', { task: 'fill in the form', mode: 'drive' });
   assert.equal(capped.status, 429);
-  assert.match(((await capped.json()) as { error: string }).error, /limit of 2/);
+  assert.match(((await capped.json()) as { error: string }).error, /for 2 tasks today/);
   const noConsent = await post('/api/agent/run', { task: 'fill in the form', mode: 'drive', brain: 'gemma-free' });
   assert.equal(noConsent.status, 403);
   assert.match(((await noConsent.json()) as { error: string }).error, /may train/);
@@ -281,7 +332,7 @@ test('model and effort: checked against what each AI takes, shown, and used for 
   assert.equal(claude?.model, 'sonnet');
   assert.equal(claude?.effort, 'low');
   assert.deepEqual(claude?.efforts, ['low', 'medium', 'high', 'xhigh', 'max']);
-  assert.ok(claude?.models.includes('opus') && claude.models.includes('sonnet'));
+  assert.ok(['opus', 'sonnet'].every((id) => claude?.models.some((m) => m.id === id)));
   assert.deepEqual(view.brains.find((b) => b.id === 'gemma-free')?.efforts, ['minimal', 'high', 'max']);
 
   script = ['done "ok"'];
