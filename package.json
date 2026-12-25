@@ -1,7 +1,7 @@
 {
   "name": "copy-my-job",
   "private": true,
-  "version": "0.4.0",
+  "version": "0.4.1",
   "description": "Local-first Windows desktop AI agent that learns and runs repetitive work.",
   "type": "module",
   "engines": {

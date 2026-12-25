@@ -1,13 +1,12 @@
 {
-  "version": "0.4.0",
-  "date": "2026-12-24",
+  "version": "0.4.1",
+  "date": "2026-12-25",
   "url": "https://pipdo.site/#install",
   "notes": [
-    "New: Live. Press Start once, then talk or type while Pipdo works, and change your mind halfway",
-    "Use your mouse at any time: Pipdo waits and goes on when you stop",
-    "Signing in is clear: pick Claude or ChatGPT, finish in your browser, and Pipdo notices",
-    "Pipdo opens like an app, with its own start window and place on the taskbar",
-    "In the background, Pipdo now fills in fields in browsers",
-    "Fixed: a background step an app refused was shown as done"
+    "Fixed: after closing and quickly reopening Pipdo, a click on its icon could do nothing",
+    "Pipdo opens faster, most of all the first time after you install it",
+    "A smaller, cleaner package: three programs and no scripts, so security scanners have less to question",
+    "Saving a key takes a moment instead of seconds",
+    "Updating now removes files from older versions that Pipdo no longer needs"
   ]
 }

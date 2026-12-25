@@ -22,21 +22,20 @@
   <link rel="preload" href="archivo.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="try-first.webp" as="image" media="(min-width: 900px)" fetchpriority="high">
   <link rel="stylesheet" href="style.css?v=6a923bd2">
-  <link rel="stylesheet" href="home.css?v=e3aae46e">
+  <link rel="stylesheet" href="home.css?v=e829b33d">
   <script type="application/ld+json">
-{"@context":"https://schema.org","@graph":[{"@type":"Organization","@id":"https://pipdo.site/#org","name":"Pipdo","url":"https://pipdo.site/","logo":"https://pipdo.site/preview.png","sameAs":["https://github.com/ibrahembuilds/pipdo"],"contactPoint":{"@type":"ContactPoint","contactType":"customer support","url":"https://github.com/ibrahembuilds/pipdo/issues","availableLanguage":"English"}},{"@type":"WebSite","@id":"https://pipdo.site/#website","name":"Pipdo","url":"https://pipdo.site/","publisher":{"@id":"https://pipdo.site/#org"}},{"@type":"SoftwareApplication","@id":"https://pipdo.site/#app","name":"Pipdo","alternateName":"Pipdo computer use agent","url":"https://pipdo.site/","description":"A free, open-source alternative to ChatGPT Skydive for Windows. Talk or type while Pipdo clicks and types in your apps. Use Claude, ChatGPT or a local model.","operatingSystem":"Windows (64-bit)","applicationCategory":"UtilitiesApplication","softwareVersion":"0.4.0","dateModified":"2026-12-24","isAccessibleForFree":true,"downloadUrl":"https://pipdo.site/downloads/Pipdo-Setup-x64.exe","license":"https://github.com/ibrahembuilds/pipdo/blob/main/LICENSE","sameAs":"https://github.com/ibrahembuilds/pipdo","screenshot":"https://pipdo.site/shot-live.webp","image":"https://pipdo.site/preview.png","publisher":{"@id":"https://pipdo.site/#org"},"offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"featureList":["Live: talk or type while it works","Mouse and keyboard control on Windows","Work in the background inside one window","Routines that repeat a task without AI","Simple commands without an account or AI","Your Claude or ChatGPT plan, a provider key or a local model","Asks before sending, paying or deleting"]},{"@type":"FAQPage","@id":"https://pipdo.site/#faqpage","mainEntity":[{"@type":"Question","name":"Is Pipdo really free?","acceptedAnswer":{"@type":"Answer","text":"Yes. Pipdo is free and open source under the MIT license. Simple commands run on your PC without any AI. For bigger tasks you use a plan you already have, or a vision model on your PC. A cloud provider may charge you separately."}},{"@type":"Question","name":"Why do Chrome and Windows warn me, and is it safe to install?","acceptedAnswer":{"@type":"Answer","text":"Chrome and Windows warn about files that few people have downloaded yet and that aren’t signed with a paid certificate. Both are true for this early version, so a warning alone doesn’t tell you whether the file is good or bad. You can find out: Download Pipdo only from pipdo.site. Open PowerShell and run Get-FileHash \"$HOME\\Downloads\\Pipdo-Setup-x64.exe\" Compare the result with our checksums. If it matches, it’s our file. Windows opens it with More info, then Run anyway. If one character is different, delete the file and on GitHub. Pipdo installs only for your Windows account, and you can remove it in Settings › Apps."}},{"@type":"Question","name":"Is Pipdo a free alternative to Skydive?","acceptedAnswer":{"@type":"Answer","text":"Yes, for people who want desktop control on Windows and a choice of AI models. Pipdo is an independent open-source project and isn’t connected to OpenAI. Compare Pipdo and ChatGPT Skydive for costs, platforms and setup."}},{"@type":"Question","name":"Is Skydive open source?","acceptedAnswer":{"@type":"Answer","text":"No. Skydive is part of the ChatGPT desktop app, and OpenAI has not published its source code. Pipdo, Freefall and Opensky are open-source assistants that do a similar job. Compare the open-source options."}},{"@type":"Question","name":"What is an AI computer use agent?","acceptedAnswer":{"@type":"Answer","text":"An app that can read what is on your screen and use your other apps with the mouse and keyboard. In Pipdo you choose how: With the mouse or Background to let it act, Show me to learn where to click, or Ask for an answer only."}},{"@type":"Question","name":"What can the AI see, and how do I stop it?","acceptedAnswer":{"@type":"Answer","text":"For a task on your screen, Pipdo can send pictures of the screen, window names, your text and the files you attach to the AI you chose. Close private windows first and stay with it while it works. It asks before steps such as sending or deleting. Move the mouse to pause, talk or type to change the task, or press Esc twice to stop."}},{"@type":"Question","name":"Can I talk to Pipdo while it works?","acceptedAnswer":{"@type":"Answer","text":"Yes. Press Start Live and talk or type. Each sentence starts a task or changes the one that is running. Windows turns your speech into words on your PC. Say “stop” to stop the task and “end live” to finish. The microphone closes when you mute it, end Live, lock the PC or say nothing for ten minutes."}},{"@type":"Question","name":"Does it work from any app?","acceptedAnswer":{"@type":"Answer","text":"Yes. With Pipdo open, hold Ctrl + Shift + Space in any app, say what you want and let go. You get two seconds to cancel. A quick tap opens a box to type in. You can change the keys and what they do in Settings."}},{"@type":"Question","name":"Can I use a key or a model on my own PC?","acceptedAnswer":{"@type":"Answer","text":"Yes. In Connections, add a Gemini or OpenRouter key, or use Ollama or LM Studio with a vision model, for example ollama pull qwen2.5vl. With a local model, pictures of your screen stay on your PC. Services that charge per use stay off until you allow them."}},{"@type":"Question","name":"Can I schedule tasks or run them in the background?","acceptedAnswer":{"@type":"Answer","text":"Both. Save a finished task as a routine and choose the days and the time. Pipdo has to be open and the PC unlocked, and you get ten seconds to skip it. In Background, Pipdo works inside one window while your mouse and keyboard stay yours. Some apps only listen to the real mouse. Pipdo then asks whether it may use it."}},{"@type":"Question","name":"Does Pipdo work on Mac or Linux?","acceptedAnswer":{"@type":"Answer","text":"Partly. A small companion reads a screenshot you choose and explains the next step. It can’t click, type or listen. You need Python 3.9 or later and Ollama. Get it for macOS or Linux, and see the setup guide."}},{"@type":"Question","name":"Can Claude Code or Codex send Pipdo a task?","acceptedAnswer":{"@type":"Answer","text":"Yes. In Connections, turn on Let Claude Code and Codex use Pipdo and run the command it shows once in a terminal. It stays off until you turn it on. See the panel."}},{"@type":"Question","name":"How do I run it from source?","acceptedAnswer":{"@type":"Answer","text":"Install Node.js 26 and Git, then run these in a terminal. git clone https://github.com/ibrahembuilds/pipdo.git cd pipdo npm install npm run app:build npm run appCopy"}},{"@type":"Question","name":"How do I contact you?","acceptedAnswer":{"@type":"Answer","text":"Open an issue on GitHub. It is public, so leave out anything private."}}]}]}
+{"@context":"https://schema.org","@graph":[{"@type":"Organization","@id":"https://pipdo.site/#org","name":"Pipdo","url":"https://pipdo.site/","logo":"https://pipdo.site/preview.png","sameAs":["https://github.com/ibrahembuilds/pipdo"],"contactPoint":{"@type":"ContactPoint","contactType":"customer support","url":"https://github.com/ibrahembuilds/pipdo/issues","availableLanguage":"English"}},{"@type":"WebSite","@id":"https://pipdo.site/#website","name":"Pipdo","url":"https://pipdo.site/","publisher":{"@id":"https://pipdo.site/#org"}},{"@type":"SoftwareApplication","@id":"https://pipdo.site/#app","name":"Pipdo","alternateName":"Pipdo computer use agent","url":"https://pipdo.site/","description":"A free, open-source alternative to ChatGPT Skydive for Windows. Talk or type while Pipdo clicks and types in your apps. Use Claude, ChatGPT or a local model.","operatingSystem":"Windows (64-bit)","applicationCategory":"UtilitiesApplication","softwareVersion":"0.4.1","dateModified":"2026-12-25","isAccessibleForFree":true,"downloadUrl":"https://pipdo.site/downloads/Pipdo-Setup-x64.exe","license":"https://github.com/ibrahembuilds/pipdo/blob/main/LICENSE","sameAs":"https://github.com/ibrahembuilds/pipdo","screenshot":"https://pipdo.site/shot-live.webp","image":"https://pipdo.site/preview.png","publisher":{"@id":"https://pipdo.site/#org"},"offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"featureList":["Live: talk or type while it works","Mouse and keyboard control on Windows","Work in the background inside one window","Routines that repeat a task without AI","Simple commands without an account or AI","Your Claude or ChatGPT plan, a provider key or a local model","Asks before sending, paying or deleting"]},{"@type":"FAQPage","@id":"https://pipdo.site/#faqpage","mainEntity":[{"@type":"Question","name":"What can Pipdo do?","acceptedAnswer":{"@type":"Answer","text":"Pipdo is a computer use agent: it reads what is on your screen and works in your apps with the mouse and keyboard. It can also work in one window in the background while you use another, only show you where to click, or go through a list of tasks from a text, Word or Excel file. Hold Ctrl + Shift + Space to talk to it from any app."}},{"@type":"Question","name":"Is it really free?","acceptedAnswer":{"@type":"Answer","text":"Yes. Pipdo is free and open source under the MIT license. Simple commands need no AI at all. For bigger tasks you use a plan you already have, or a model on your PC. A cloud provider may charge you separately."}},{"@type":"Question","name":"Why does Windows warn me, and is it safe to install?","acceptedAnswer":{"@type":"Answer","text":"Chrome and Windows warn about files that few people have downloaded yet and that aren’t signed with a certificate. Both are true for this early version, so a warning alone doesn’t tell you whether the file is good or bad. You can find out: Download Pipdo only from pipdo.site. Open PowerShell and run Get-FileHash \"$HOME\\Downloads\\Pipdo-Setup-x64.exe\" Compare the result with our checksums. If it matches, it’s our file, and Windows opens it with More info, then Run anyway. If one character is different, delete the file and tell us on GitHub. Pipdo installs only for your Windows account, and you can remove it in Settings › Apps."}},{"@type":"Question","name":"Is Pipdo a free alternative to Skydive?","acceptedAnswer":{"@type":"Answer","text":"Yes, if you use Windows and want to choose your own AI. ChatGPT Skydive comes with some paid ChatGPT plans and has weekly limits. Pipdo is an independent project and isn’t connected to OpenAI. See Pipdo and Skydive side by side, or three open-source alternatives to Skydive."}},{"@type":"Question","name":"What can the AI see, and how do I stop it?","acceptedAnswer":{"@type":"Answer","text":"For a task on your screen, Pipdo can send pictures of the screen, window names, your text and the files you attach to the AI you chose. Close private windows first and stay with it while it works. Move the mouse to pause it, or press Esc twice to stop. Pipdo itself collects nothing. Once a day it asks this site for the newest version number, and you can switch that off."}},{"@type":"Question","name":"Which AI can I use?","acceptedAnswer":{"@type":"Answer","text":"Your Claude or ChatGPT plan, a Gemini or OpenRouter key, or a vision model on your own PC with Ollama or LM Studio. With a model on your PC, pictures of your screen stay there. Services that charge per use stay off until you allow them."}},{"@type":"Question","name":"Does it work on Mac or Linux?","acceptedAnswer":{"@type":"Answer","text":"Partly. A small companion reads a screenshot you choose and explains the next step. It can’t click, type or listen. You need Python 3.9 or later and Ollama. Get it for macOS or Linux, and see the setup guide."}},{"@type":"Question","name":"I’m a developer. Where do I start?","acceptedAnswer":{"@type":"Answer","text":"Claude Code and Codex can send Pipdo a task over MCP: turn it on in Connections (see the panel). To run Pipdo from source, follow the README."}}]}]}
   </script>
   <script src="download.js?v=5f9b9213" defer></script>
-  <script src="app.js?v=15adc311" defer></script>
+  <script src="app.js?v=e38b2cf6" defer></script>
 </head>
 <body id="top" class="home">
 <a href="#main" class="skip">Skip to content</a>
 <header>
   <a class="brand" href="#top"><img src="mark.svg" width="42" height="42" alt="">Pipdo</a>
   <nav aria-label="Primary" id="navigation">
-    <a href="#how">How it works</a>
     <a href="#install">Set it up</a>
-    <a href="#compare">Compare</a>
+    <a href="skydive-alternative.html">Compare</a>
     <a href="#faq">FAQ</a>
   </nav>
   <a class="github" href="https://github.com/ibrahembuilds/pipdo"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m12 2 3.1 6.4 7 .97-5.1 4.95 1.2 7-6.2-3.3-6.2 3.3 1.2-7-5.1-4.95 7-.97Z"/></svg> Star<span> on GitHub</span></a>
@@ -60,144 +59,83 @@
       <p class="p-price" data-f="price" contenteditable="plaintext-only" spellcheck="false" role="textbox" aria-label="Price">Free entry</p>
       <span class="hand" hidden aria-hidden="true"><svg aria-hidden="true" viewBox="0 0 24 24"><path fill="currentColor" stroke="#fff" stroke-width="1.6" d="M4 2.5 20 12l-7 1.6L9.4 20z"/></svg><b>Pipdo</b></span>
     </div>
-    <div class="try">
-      <picture><source media="(max-width: 899px)" srcset="try-phone.webp" width="358" height="520"><img src="try-first.webp" width="560" height="600" alt="The Pipdo window in Live. You type what you want, and it answers and does it."></picture>
+    <div class="try" id="live">
+      <picture><source media="(max-width: 899px)" srcset="try-phone.webp" width="358" height="470"><img src="try-first.webp" width="560" height="510" alt="The Pipdo window in Live. You type what you want, and it answers and does it."></picture>
       <button type="button" class="button primary try-start" hidden>Try it here</button>
     </div>
   </div>
   <div class="stage-note">
     <p class="says" hidden><button type="button" data-say="Make it green">Make it green</button> <button type="button" data-say="Call it Night Market">Call it Night Market</button> <button type="button" data-say="Change the price to 3 euros">Change the price to 3 euros</button></p>
-    <p>The real Pipdo screen with a pretend poster. Here a small script answers. On your PC, it’s your AI.</p>
+    <p>Here a small script answers. On your PC, it’s your AI.</p>
   </div>
 </section>
 
 <section class="wrap works" aria-labelledby="works-title">
   <h2 id="works-title">Your AI, in the apps you already use</h2>
-  <p>Sign in with your Claude or ChatGPT plan, add a key, or run a model on your own PC. Your apps need no plug-in.</p>
-  <div class="logo-row">
-  <div class="logos"><img src="claude-color.svg" width="34" height="34" alt="Claude" title="Claude"><img src="codex-color.svg" width="34" height="34" alt="ChatGPT, through Codex" title="ChatGPT, through Codex"><img src="gemini-color.svg" width="34" height="34" alt="Gemini" title="Gemini"><img src="openrouter.svg" width="34" height="34" alt="OpenRouter" title="OpenRouter"><img src="ollama.svg" width="34" height="34" alt="Ollama" title="Ollama"><img src="lmstudio.svg" width="34" height="34" alt="LM Studio" title="LM Studio"></div>
-  <div class="logos"><img src="app-excel.svg" width="34" height="34" alt="Excel" title="Excel"><img src="app-word.svg" width="34" height="34" alt="Word" title="Word"><img src="app-powerpoint.svg" width="34" height="34" alt="PowerPoint" title="PowerPoint"><img src="app-outlook.svg" width="34" height="34" alt="Outlook" title="Outlook"><img src="app-chrome.svg" width="34" height="34" alt="Chrome" title="Chrome"><img src="app-edge.svg" width="34" height="34" alt="Edge" title="Edge"><img src="app-slack.svg" width="34" height="34" alt="Slack" title="Slack"><img src="app-whatsapp.svg" width="34" height="34" alt="WhatsApp" title="WhatsApp"></div>
-  </div>
-</section>
-
-<section class="wrap how" id="how" aria-labelledby="how-title">
-  <h2 id="how-title">Work side by side, or hand it over</h2>
-  <div class="ways" id="uses">
-    <article class="way w-live" id="live">
-      <h3>Talk while it works</h3>
-      <p>Press Start Live and speak or type. Change your mind halfway and it changes course.</p>
-      <img src="shot-live.webp" width="1400" height="950" loading="lazy" decoding="async" alt="A Live conversation in Pipdo: you ask for a new title, then change your mind while it works.">
-    </article>
-    <article class="way w-back">
-      <h3>Keep your mouse</h3>
-      <p>In Background, it works inside one window while you carry on in another.</p>
-      <img src="shot-back.webp" width="1000" height="381" loading="lazy" decoding="async" alt="The task box in Pipdo with Background chosen.">
-    </article>
-    <article class="way w-show">
-      <h3>Learn where to click</h3>
-      <p>Show me points at the right button. You press it yourself.</p>
-      <img src="shot-show.webp" width="1000" height="381" loading="lazy" decoding="async" alt="The task box in Pipdo with Show me chosen and the question: Where do I turn on dark mode?">
-    </article>
-    <article class="way w-list" id="tasks">
-      <h3>Give it a whole list</h3>
-      <p>Drop in a text, Word or Excel file. Every line becomes a task.</p>
-      <img src="shot-list.webp" width="707" height="709" loading="lazy" decoding="async" alt="A task list from an Excel file in Pipdo: two tasks done, the third is running.">
-    </article>
-    <article class="way w-again" id="routines">
-      <h3>Do it once, then repeat it</h3>
-      <p>Save a finished task as a routine. It runs again without using your AI plan, by hand or at a set time.</p>
-      <img src="shot-routines.webp" width="1400" height="775" loading="lazy" decoding="async" alt="Two saved routines in Pipdo. One exports the orders on weekdays at 09:00.">
-    </article>
-  </div>
+  <div class="logos"><img src="claude-color.svg" width="34" height="34" alt="Claude" title="Claude"><img src="codex-color.svg" width="34" height="34" alt="ChatGPT, through Codex" title="ChatGPT, through Codex"><img src="gemini-color.svg" width="34" height="34" alt="Gemini" title="Gemini"><img src="openrouter.svg" width="34" height="34" alt="OpenRouter" title="OpenRouter"><img src="ollama.svg" width="34" height="34" alt="Ollama" title="Ollama"><img src="lmstudio.svg" width="34" height="34" alt="LM Studio" title="LM Studio"><img src="app-excel.svg" width="34" height="34" alt="Excel" title="Excel"><img src="app-word.svg" width="34" height="34" alt="Word" title="Word"><img src="app-powerpoint.svg" width="34" height="34" alt="PowerPoint" title="PowerPoint"><img src="app-outlook.svg" width="34" height="34" alt="Outlook" title="Outlook"><img src="app-chrome.svg" width="34" height="34" alt="Chrome" title="Chrome"><img src="app-edge.svg" width="34" height="34" alt="Edge" title="Edge"><img src="app-slack.svg" width="34" height="34" alt="Slack" title="Slack"><img src="app-whatsapp.svg" width="34" height="34" alt="WhatsApp" title="WhatsApp"></div>
 </section>
 
 <section class="setup" id="install" aria-labelledby="install-title">
   <div class="wrap">
     <h2 id="install-title">Set it up in three steps</h2>
-    <div class="steps">
+    <div class="steps" id="how">
       <ol class="step-list">
         <li>
-          <button type="button" aria-pressed="true" data-step="setup"><b>Install it</b><span>Open the file and press Install. No admin rights needed.</span></button>
+          <button type="button" aria-pressed="true" data-step="setup"><b>Install it</b><span>Open the file and press Install.</span></button>
           <figure data-shot="setup"><img src="shot-setup.webp" width="1400" height="924" loading="lazy" decoding="async" alt="Pipdo Setup with one page and an Install button."></figure>
         </li>
         <li id="sign-in">
-          <button type="button" aria-pressed="false" data-step="signin"><b>Pick your AI</b><span>Sign in with Claude or ChatGPT on their own page. Pipdo never sees your password.</span></button>
+          <button type="button" aria-pressed="false" data-step="signin"><b>Pick your AI</b><span>Sign in with Claude or ChatGPT. Pipdo never sees your password.</span></button>
           <figure data-shot="signin"><img src="shot-signin.webp" width="1400" height="924" loading="lazy" decoding="async" alt="Pipdo asks which plan you have: Claude or ChatGPT, each with a Sign in button."></figure>
         </li>
         <li>
-          <button type="button" aria-pressed="false" data-step="start"><b>Say what you want</b><span>Press Start Live and talk. Or type “Open Calculator”, which needs no AI at all.</span></button>
+          <button type="button" aria-pressed="false" data-step="start"><b>Say what you want</b><span>Press Start Live and talk, or type it.</span></button>
           <figure data-shot="start"><img src="shot-start.webp" width="1400" height="924" loading="lazy" decoding="async" alt="The Pipdo home screen with the Start Live button and a box to type a task."></figure>
         </li>
       </ol>
     </div>
     <div class="get">
       <a class="button primary" data-download="windows" href="downloads/Pipdo-Setup-x64.exe" download><svg aria-hidden="true" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M1 3.8 10.3 2.5v9H1zm10.6-1.5L23 .7v10.8H11.6zM1 12.7h9.3v9L1 20.3zm10.6 0H23v10.8l-11.4-1.6z"/></svg> Download for Windows</a>
-      <p>Windows 10 or 11, 64-bit. Pipdo is new and not signed yet, so Chrome or Windows may warn you. <a href="#safe">Check that you have the real file</a>, or get the <a href="downloads/Pipdo-Windows-x64.zip" data-download="zip" download>portable ZIP</a>.</p>
+      <p>For 64-bit Windows 10 and 11. Pipdo is new and not signed yet, so Windows may warn you. <a href="#safe">Check your file</a> first, or take the <a href="downloads/Pipdo-Windows-x64.zip" data-download="zip" download>portable ZIP</a>.</p>
     </div>
   </div>
 </section>
 
-<section class="wrap proof" id="proof" aria-labelledby="proof-title">
-  <h2 id="proof-title">You stay in charge, and you can check it</h2>
-  <dl>
-    <div><dt>It asks first</dt><dd>Sending, paying and deleting need your click. Use your mouse and it waits. Press <kbd>Esc</kbd> twice and it stops.</dd></div>
-    <div><dt>Every line is public</dt><dd>Pipdo is open source under the MIT license. <a href="https://github.com/ibrahembuilds/pipdo">Read the code</a> or <a href="https://github.com/ibrahembuilds/pipdo/tree/main/services/agent/test">the 200+ tests we run before each release</a>.</dd></div>
-    <div><dt>Nobody watches you</dt><dd>No tracking and no Pipdo account. Once a day it asks this site for the newest version number, and you can switch that off.</dd></div>
-  </dl>
+<section class="wrap again" id="routines" aria-labelledby="again-title">
+  <img src="shot-routines.webp" width="1400" height="775" loading="lazy" decoding="async" alt="Two saved routines in Pipdo. One exports the orders on weekdays at 09:00.">
+  <div>
+    <h2 id="again-title">Do it once, then repeat it</h2>
+    <p>Save a finished task as a routine. It runs again when you want, without using your AI plan.</p>
+  </div>
 </section>
 
-<section class="wrap versus" id="compare" aria-labelledby="compare-title">
-  <h2 id="compare-title">Pipdo, Freefall or Skydive?</h2>
-  <table aria-label="Compare desktop AI assistants">
-    <thead><tr><td></td><th scope="col">Pipdo</th><th scope="col"><a href="https://freefall.run/">Freefall</a></th><th scope="col"><a href="https://help.openai.com/en/articles/20001745-using-skydive-on-mac-and-windows">ChatGPT Skydive</a></th></tr></thead>
-    <tbody>
-      <tr><th scope="row">Price</th><td data-product="Pipdo">Free</td><td data-product="Freefall">Free</td><td data-product="ChatGPT Skydive">In some paid ChatGPT plans, with weekly limits</td></tr>
-      <tr><th scope="row">Open source</th><td data-product="Pipdo">Yes, MIT</td><td data-product="Freefall">Yes, MIT</td><td data-product="ChatGPT Skydive">No</td></tr>
-      <tr><th scope="row">Made for</th><td data-product="Pipdo">Windows</td><td data-product="Freefall">Mac first, Windows and Linux in preview</td><td data-product="ChatGPT Skydive">Windows and macOS 26 or later</td></tr>
-      <tr><th scope="row">AI</th><td data-product="Pipdo">Your plan, a key or a model on your PC</td><td data-product="Freefall">A key or a local model</td><td data-product="ChatGPT Skydive">Built into ChatGPT</td></tr>
-    </tbody>
-  </table>
-  <p class="more-links"><a class="compare-link" href="skydive-alternative.html">Is Skydive free? <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 18 18 6M7 6h11v11"/></svg></a> <a class="compare-link" href="open-source-skydive.html">Is Skydive open source? <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 18 18 6M7 6h11v11"/></svg></a></p>
+<section class="wrap charge" id="proof" aria-labelledby="charge-title">
+  <h2 id="charge-title">You stay in charge</h2>
+  <p>Pipdo asks before it sends, pays or deletes. Use your mouse and it waits. Press <kbd>Esc</kbd> twice and it stops.</p>
+  <p class="open">No tracking and no Pipdo account. <a href="https://github.com/ibrahembuilds/pipdo">Every line of code is public.</a></p>
 </section>
 
 <section class="wrap faq" id="faq" aria-labelledby="faq-title">
   <h2 id="faq-title">Questions</h2>
   <div>
-<details><summary>Is Pipdo really free?</summary>
-      <p>Yes. Pipdo is free and open source under the <a href="https://github.com/ibrahembuilds/pipdo/blob/main/LICENSE">MIT license</a>. Simple commands run on your PC without any AI. For bigger tasks you use a plan you already have, or a vision model on your PC. A cloud provider may charge you separately.</p></details>
-    <details id="safe"><summary>Why do Chrome and Windows warn me, and is it safe to install?</summary>
-      <p>Chrome and Windows warn about files that few people have downloaded yet and that aren’t signed with a paid certificate. Both are true for this early version, so a warning alone doesn’t tell you whether the file is good or bad. You can find out:</p>
-      <ol class="check"><li>Download Pipdo only from pipdo.site.</li><li>Open PowerShell and run <code>Get-FileHash "$HOME\Downloads\Pipdo-Setup-x64.exe"</code></li><li>Compare the result with our <a href="downloads/SHA256SUMS.txt">checksums</a>. If it matches, it’s our file. Windows opens it with More info, then Run anyway. If one character is different, delete the file and <a href="https://github.com/ibrahembuilds/pipdo/issues">on GitHub</a>.</li></ol>
+<details id="uses"><summary>What can Pipdo do?</summary>
+      <p>Pipdo is a computer use agent: it reads what is on your screen and works in your apps with the mouse and keyboard. It can also work in one window in the background while you use another, only show you where to click, or go through <span id="tasks">a list of tasks</span> from a text, Word or Excel file. Hold <strong>Ctrl + Shift + Space</strong> to talk to it from any app.</p></details>
+    <details><summary>Is it really free?</summary>
+      <p>Yes. Pipdo is free and open source under the <a href="https://github.com/ibrahembuilds/pipdo/blob/main/LICENSE">MIT license</a>. Simple commands need no AI at all. For bigger tasks you use a plan you already have, or a model on your PC. A cloud provider may charge you separately.</p></details>
+    <details id="safe"><summary>Why does Windows warn me, and is it safe to install?</summary>
+      <p>Chrome and Windows warn about files that few people have downloaded yet and that aren’t signed with a certificate. Both are true for this early version, so a warning alone doesn’t tell you whether the file is good or bad. You can find out:</p>
+      <ol class="check"><li>Download Pipdo only from pipdo.site.</li><li>Open PowerShell and run <code>Get-FileHash "$HOME\Downloads\Pipdo-Setup-x64.exe"</code></li><li>Compare the result with our <a href="downloads/SHA256SUMS.txt">checksums</a>. If it matches, it’s our file, and Windows opens it with More info, then Run anyway. If one character is different, delete the file and <a href="https://github.com/ibrahembuilds/pipdo/issues">tell us on GitHub</a>.</li></ol>
       <p>Pipdo installs only for your Windows account, and you can remove it in Settings › Apps.</p></details>
-    <details><summary>Is Pipdo a free alternative to Skydive?</summary>
-      <p>Yes, for people who want desktop control on Windows and a choice of AI models. Pipdo is an independent open-source project and isn’t connected to OpenAI. <a href="skydive-alternative.html">Compare Pipdo and ChatGPT Skydive</a> for costs, platforms and setup.</p></details>
-    <details><summary>Is Skydive open source?</summary>
-      <p>No. Skydive is part of the ChatGPT desktop app, and OpenAI has not published its source code. Pipdo, Freefall and Opensky are open-source assistants that do a similar job. <a href="open-source-skydive.html">Compare the open-source options</a>.</p></details>
-    <details><summary>What is an AI computer use agent?</summary>
-      <p>An app that can read what is on your screen and use your other apps with the mouse and keyboard. In Pipdo you choose how: With the mouse or Background to let it act, Show me to learn where to click, or Ask for an answer only.</p></details>
+    <details id="compare"><summary>Is Pipdo a free alternative to Skydive?</summary>
+      <p>Yes, if you use Windows and want to choose your own AI. ChatGPT Skydive comes with some paid ChatGPT plans and has weekly limits. Pipdo is an independent project and isn’t connected to OpenAI. See <a href="skydive-alternative.html">Pipdo and Skydive side by side</a>, or <a href="open-source-skydive.html">three open-source alternatives to Skydive</a>.</p></details>
     <details id="safety"><summary>What can the AI see, and how do I stop it?</summary>
-      <p>For a task on your screen, Pipdo can send pictures of the screen, window names, your text and the files you attach to the AI you chose. Close private windows first and stay with it while it works. It asks before steps such as sending or deleting. Move the mouse to pause, talk or type to change the task, or press Esc twice to stop.</p></details>
-    <details><summary>Can I talk to Pipdo while it works?</summary>
-      <p>Yes. Press <strong>Start Live</strong> and talk or type. Each sentence starts a task or changes the one that is running. Windows turns your speech into words on your PC. Say “stop” to stop the task and “end live” to finish. The microphone closes when you mute it, end Live, lock the PC or say nothing for ten minutes.</p></details>
-    <details><summary>Does it work from any app?</summary>
-      <p>Yes. With Pipdo open, hold <strong>Ctrl + Shift + Space</strong> in any app, say what you want and let go. You get two seconds to cancel. A quick tap opens a box to type in. You can change the keys and what they do in Settings.</p></details>
-    <details><summary>Can I use a key or a model on my own PC?</summary>
-      <p>Yes. In <strong>Connections</strong>, add a Gemini or OpenRouter key, or use <a href="https://ollama.com/">Ollama</a> or <a href="https://lmstudio.ai/">LM Studio</a> with a vision model, for example <code>ollama pull qwen2.5vl</code>. With a local model, pictures of your screen stay on your PC. Services that charge per use stay off until you allow them.</p></details>
-    <details><summary>Can I schedule tasks or run them in the background?</summary>
-      <p>Both. Save a finished task as a <strong>routine</strong> and choose the days and the time. Pipdo has to be open and the PC unlocked, and you get ten seconds to skip it. In <strong>Background</strong>, Pipdo works inside one window while your mouse and keyboard stay yours. Some apps only listen to the real mouse. Pipdo then asks whether it may use it.</p></details>
-    <details id="downloads"><summary>Does Pipdo work on Mac or Linux?</summary>
+      <p>For a task on your screen, Pipdo can send pictures of the screen, window names, your text and the files you attach to the AI you chose. Close private windows first and stay with it while it works. Move the mouse to pause it, or press Esc twice to stop. Pipdo itself collects nothing. Once a day it asks this site for the newest version number, and you can switch that off.</p></details>
+    <details><summary>Which AI can I use?</summary>
+      <p>Your Claude or ChatGPT plan, a Gemini or OpenRouter key, or a vision model on your own PC with <a href="https://ollama.com/">Ollama</a> or <a href="https://lmstudio.ai/">LM Studio</a>. With a model on your PC, pictures of your screen stay there. Services that charge per use stay off until you allow them.</p></details>
+    <details id="downloads"><summary>Does it work on Mac or Linux?</summary>
       <p>Partly. A small companion reads a screenshot you choose and explains the next step. It can’t click, type or listen. You need Python 3.9 or later and Ollama. Get it for <a href="downloads/Pipdo-Companion-macOS.zip" data-download="mac" download>macOS</a> or <a href="downloads/Pipdo-Companion-Linux.tar.gz" data-download="linux" download>Linux</a>, and see the <a href="https://github.com/ibrahembuilds/pipdo/tree/main/companion">setup guide</a>.</p></details>
-    <details id="mcp"><summary>Can Claude Code or Codex send Pipdo a task?</summary>
-      <p>Yes. In Connections, turn on <strong>Let Claude Code and Codex use Pipdo</strong> and run the command it shows once in a terminal. It stays off until you turn it on. <a href="mcp-panel.png">See the panel</a>.</p></details>
-    <details id="source"><summary>How do I run it from source?</summary>
-      <p>Install <a href="https://nodejs.org/">Node.js 26</a> and Git, then run these in a terminal.</p>
-      <pre id="dev-steps"><code>git clone https://github.com/ibrahembuilds/pipdo.git
-cd pipdo
-npm install
-npm run app:build
-npm run app</code></pre><p><button type="button" class="copy" data-copy="#dev-steps">Copy</button></p></details>
-    <details><summary>How do I contact you?</summary>
-      <p><a href="https://github.com/ibrahembuilds/pipdo/issues">Open an issue on GitHub</a>. It is public, so leave out anything private.</p></details>
+    <details id="mcp"><summary>I’m a developer. Where do I start?</summary>
+      <p>Claude Code and Codex can send Pipdo a task over MCP: turn it on in Connections (<a href="mcp-panel.png">see the panel</a>). To run Pipdo from source, follow the <a href="https://github.com/ibrahembuilds/pipdo#readme">README</a>.</p></details>
   </div>
 </section>
 </main>

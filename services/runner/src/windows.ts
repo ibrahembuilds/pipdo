@@ -1,7 +1,4 @@
-import { spawn } from 'node:child_process';
-import { join } from 'node:path';
-
-const SCRIPT = join(import.meta.dirname, '..', '..', '..', 'native', 'uia', 'notepad.ps1');
+import { APP_ROOT, helperOnce } from '../../../packages/model-hub/src/helper-exe.ts';
 
 export interface UiaResult {
   ok: boolean;
@@ -13,37 +10,14 @@ export interface UiaResult {
   closed?: string;
 }
 
-/** Run the UI Automation helper. It uses only what ships with Windows. */
-export function runUia(action: 'show' | 'readback' | 'close', path: string, timeoutSec = 15): Promise<UiaResult> {
-  return new Promise((resolve) => {
-    if (process.platform !== 'win32') {
-      resolve({ ok: false, reason: 'Windows UI Automation is only available on Windows.' });
-      return;
-    }
-    const child = spawn(
-      'powershell.exe',
-      ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', SCRIPT, '-Action', action, '-Path', path, '-TimeoutSec', String(timeoutSec)],
-      { windowsHide: true },
-    );
-    let out = '';
-    let err = '';
-    child.stdout.setEncoding('utf8').on('data', (d: string) => (out += d));
-    child.stderr.setEncoding('utf8').on('data', (d: string) => (err += d));
-    const killer = setTimeout(() => child.kill(), (timeoutSec + 20) * 1000);
-    child.on('error', (e) => {
-      clearTimeout(killer);
-      resolve({ ok: false, reason: `Could not start PowerShell: ${e.message}` });
-    });
-    child.on('close', () => {
-      clearTimeout(killer);
-      const line = out.trim().split(/\r?\n/).pop() ?? '';
-      try {
-        resolve(JSON.parse(line) as UiaResult);
-      } catch {
-        resolve({ ok: false, reason: `Helper gave no result. ${err.trim().split(/\r?\n/)[0] ?? ''}`.trim() });
-      }
-    });
-  });
+/** Look at Notepad through UI Automation, with the helper that comes with Pipdo (native/win/once.cs). */
+export async function runUia(action: 'show' | 'readback' | 'close', path: string, timeoutSec = 15): Promise<UiaResult> {
+  if (process.platform !== 'win32') return { ok: false, reason: 'Windows UI Automation is only available on Windows.' };
+  try {
+    return JSON.parse(await helperOnce(APP_ROOT, ['notepad', action, path, String(timeoutSec)], '', (timeoutSec + 20) * 1000)) as UiaResult;
+  } catch (e) {
+    return { ok: false, reason: `Helper gave no result. ${(e as Error).message.split(/\r?\n/)[0] ?? ''}`.trim() };
+  }
 }
 
 /** Compare text the way Notepad shows it (Rich Edit uses \r line breaks). */

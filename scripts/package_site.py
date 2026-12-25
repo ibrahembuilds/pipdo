@@ -9,7 +9,7 @@ ROOT = Path(__file__).resolve().parents[1]
 PUBLIC_FILES = (
     'index.html', 'skydive-alternative.html', 'open-source-skydive.html', 'robots.txt', 'sitemap.xml', 'llms.txt', 'latest.json',
     '.htaccess', 'app.js', 'download.js', 'style.css', 'home.css', 'mark.svg', 'clouds.webp', 'try-first.webp', 'try-phone.webp',
-    'shot-live.webp', 'shot-back.webp', 'shot-show.webp', 'shot-list.webp', 'shot-routines.webp',
+    'shot-live.webp', 'shot-routines.webp',
     'shot-setup.webp', 'shot-signin.webp', 'shot-start.webp',
     'claude-color.svg', 'codex-color.svg', 'gemini-color.svg', 'openrouter.svg',
     'ollama.svg', 'lmstudio.svg', 'LobeHub.txt', 'preview.png',

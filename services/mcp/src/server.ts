@@ -12,7 +12,7 @@ import type { AgentMode, AgentTaskView, AgentView } from '../../app-server/src/a
 import { endpointFile, readEndpoint } from './endpoint.ts';
 
 export const PROTOCOLS = ['2025-06-18', '2025-03-26', '2024-11-05'];
-const VERSION = '0.4.0';
+const VERSION = '0.4.1';
 /** Codex gives a tool 60 s by default; return before that and let the caller follow with pipdo_status. */
 const DEFAULT_WAIT_S = 50;
 const MAX_WAIT_S = 600;

@@ -17,8 +17,8 @@ document.addEventListener('keydown', event => { if (event.key === 'Escape' && na
 
 // a link to a closed answer opens it
 const openAnswer = behavior => {
-  const target = location.hash.length > 1 && document.getElementById(location.hash.slice(1));
-  if (target?.tagName !== 'DETAILS') return;
+  const target = location.hash.length > 1 && document.getElementById(location.hash.slice(1))?.closest('details');
+  if (!target) return;
   target.open = true;
   target.scrollIntoView({ block: 'start', behavior });
 };
@@ -29,17 +29,6 @@ openAnswer('instant');
 // set it up: pick a step, see its picture
 document.querySelectorAll('.step-list button').forEach(button => button.addEventListener('click', () => {
   document.querySelectorAll('.step-list button').forEach(other => other.setAttribute('aria-pressed', String(other === button)));
-}));
-
-document.querySelectorAll('[data-copy]').forEach(button => button.addEventListener('click', async () => {
-  try {
-    await navigator.clipboard.writeText($(button.dataset.copy).textContent);
-    button.textContent = 'Copied';
-  } catch {
-    getSelection().selectAllChildren($(button.dataset.copy));
-    button.textContent = 'Press Ctrl+C';
-  }
-  setTimeout(() => { button.textContent = 'Copy'; }, 2000);
 }));
 
 // The real Pipdo screen in a frame, and the poster it works on.

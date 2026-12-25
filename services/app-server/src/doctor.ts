@@ -1,7 +1,7 @@
-import { execFile } from 'node:child_process';
 import { accessSync, constants, existsSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { dirname, join } from 'node:path';
+import { APP_ROOT, helperOnce } from '../../../packages/model-hub/src/helper-exe.ts';
 import { resolveHome } from '../../runner/src/workflow.ts';
 import type { Workflow } from '../../runner/src/workflow.ts';
 import type { DoctorCheck } from './api-types.ts';
@@ -14,12 +14,6 @@ export function findEdge(): string | null {
     if (existsSync(exe)) return exe;
   }
   return null;
-}
-
-function powershell(command: string, timeoutMs = 20_000): Promise<string> {
-  return new Promise((resolve) => {
-    execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', command], { timeout: timeoutMs, windowsHide: true }, (err, stdout) => resolve(err ? '' : String(stdout)));
-  });
 }
 
 function writableFolder(path: string): boolean {
@@ -70,7 +64,7 @@ export async function runDoctor(o: { home: string; workflows: Workflow[]; loadEr
 
   const windir = process.env.WINDIR ?? 'C:\\Windows';
   const notepad = existsSync(join(windir, 'notepad.exe')) || existsSync(join(windir, 'System32', 'notepad.exe'));
-  const uia = (await powershell("Add-Type -AssemblyName UIAutomationClient; 'uia-ok'")).includes('uia-ok');
+  const uia = (await helperOnce(APP_ROOT, ['check']).catch(() => '')) === 'uia-ok';
   checks.push({
     id: 'notepad',
     label: 'Notepad and UI Automation',

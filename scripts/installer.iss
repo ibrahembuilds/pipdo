@@ -1,5 +1,5 @@
 ; Pipdo for Windows x64: Setup.exe built from the staged release folder by scripts/windows.mjs.
-;   ISCC /DSourceDir=<staged Pipdo folder> /DOutputDir=output\release /DAppVersion=0.4.0 scripts\installer.iss
+;   ISCC /DSourceDir=<staged Pipdo folder> /DOutputDir=output\release /DAppVersion=0.4.1 scripts\installer.iss
 ; Installs for the current user only (no admin prompt) into %LOCALAPPDATA%\Programs\Pipdo, because
 ; Pipdo keeps its settings, keys and task history in .data next to Pipdo.exe and must be able to write there.
 
@@ -10,7 +10,7 @@
   #define OutputDir "..\output\release"
 #endif
 #ifndef AppVersion
-  #define AppVersion "0.4.0"
+  #define AppVersion "0.4.1"
 #endif
 
 [Setup]
@@ -52,6 +52,7 @@ CloseApplications=yes
 RestartApplications=no
 
 [Messages]
+SetupWindowTitle=Setup - Pipdo
 WizardSelectTasks=Install Pipdo
 SelectTasksDesc=Free and open source, for your Windows account only.
 SelectTasksLabel2=Press Install. You can remove Pipdo any time in Windows Settings, under Apps.%n%nPipdo uses the MIT License: anyone may use, copy and change it, and it comes without a warranty.
@@ -62,6 +63,14 @@ ClickFinish=Press Finish to close Setup.
 
 [Tasks]
 Name: "desktopicon"; Description: "Also put Pipdo on the desktop"; Flags: unchecked
+
+[InstallDelete]
+; What versions up to 0.4.0 brought along and Pipdo no longer needs. Settings, keys and history in .data stay.
+Type: filesandordirs; Name: "{app}\node_modules"
+Type: filesandordirs; Name: "{app}\native"
+Type: filesandordirs; Name: "{app}\packages"
+Type: filesandordirs; Name: "{app}\services"
+Type: filesandordirs; Name: "{app}\.data\bin"
 
 [Files]
 Source: "{#SourceDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
@@ -143,6 +152,8 @@ end;
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 begin
   Result := '';
+  // A first install has nothing to close, so it doesn't look at what is running.
+  if not FileExists(ExpandConstant('{app}\Pipdo.exe')) then Exit;
   if PipdoProcesses(JustCount) = 0 then Exit;
   if SuppressibleMsgBox('Pipdo is open. Setup will close it to finish the update. A task that is running will stop.', mbInformation, MB_OKCANCEL, IDOK) <> IDOK then
   begin

@@ -1,12 +1,8 @@
-import { spawn, spawnSync, type ChildProcessWithoutNullStreams } from 'node:child_process';
+import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
 import { EventEmitter } from 'node:events';
-import { existsSync, mkdirSync, statSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { dirname } from 'node:path';
 import { createInterface } from 'node:readline';
-import { fileURLToPath } from 'node:url';
-
-const here = dirname(fileURLToPath(import.meta.url));
-export const HELPER_SOURCE = resolve(here, '../../../native/win/cmj-helper.cs');
+import { ensureHelper } from '../../../packages/model-hub/src/helper-exe.ts';
 
 export interface WindowInfo {
   hwnd: number;
@@ -86,36 +82,6 @@ export type HelperEvent =
   | { event: 'live'; action: 'end' | 'mute' | 'unmute' }
   /** The countdown before a spoken task ended: start it, or not. */
   | { event: 'countdown'; go: boolean; by: string };
-
-const FRAMEWORK = 'C:\\Windows\\Microsoft.NET\\Framework64\\v4.0.30319';
-const GAC = 'C:\\Windows\\Microsoft.NET\\assembly\\GAC_MSIL';
-
-/**
- * Build the helper with the C# compiler that ships with Windows, once, into .data/bin.
- * Rebuilt when the source is newer than the program.
- */
-export function ensureHelper(home: string): string {
-  const exe = join(home, '.data', 'bin', 'pipdo-helper.exe');
-  // The downloaded app brings its helper along and never builds a program on your PC.
-  if (existsSync(exe) && existsSync(join(home, 'runtime', 'node.exe'))) return exe;
-  if (existsSync(exe) && statSync(exe).mtimeMs >= statSync(HELPER_SOURCE).mtimeMs) return exe;
-  const csc = join(FRAMEWORK, 'csc.exe');
-  if (!existsSync(csc)) throw new Error('The .NET Framework C# compiler is missing from Windows, so the screen helper cannot be built.');
-  mkdirSync(dirname(exe), { recursive: true });
-  const ref = (name: string) => `-r:${join(GAC, name, 'v4.0_4.0.0.0__31bf3856ad364e35', `${name}.dll`)}`;
-  const args = [
-    '-nologo', '-target:winexe', '-optimize+', `-out:${exe}`,
-    '-r:System.dll', '-r:System.Core.dll', '-r:System.Drawing.dll', '-r:System.Windows.Forms.dll',
-    `-r:${join(FRAMEWORK, 'System.Web.Extensions.dll')}`,
-    ref('UIAutomationClient'), ref('UIAutomationTypes'), ref('WindowsBase'), ref('System.Speech'),
-    '-define:HELPER', HELPER_SOURCE, join(dirname(HELPER_SOURCE), 'version.cs'),
-  ];
-  const r = spawnSync(csc, args, { encoding: 'utf8', windowsHide: true, timeout: 120_000 });
-  if (r.status !== 0 || !existsSync(exe)) {
-    throw new Error(`Building the screen helper failed: ${(r.stdout || r.stderr || String(r.error)).trim().slice(0, 1500)}`);
-  }
-  return exe;
-}
 
 interface Pending {
   resolve: (v: Record<string, unknown>) => void;

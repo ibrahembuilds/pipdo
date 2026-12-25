@@ -4,9 +4,9 @@ using System.Reflection;
 [assembly: AssemblyCompany("Pipdo")]
 [assembly: AssemblyProduct("Pipdo")]
 [assembly: AssemblyCopyright("Copyright (c) 2026 Pipdo contributors. MIT License. https://pipdo.site")]
-[assembly: AssemblyVersion("0.4.0.0")]
-[assembly: AssemblyFileVersion("0.4.0.0")]
-[assembly: AssemblyInformationalVersion("0.4.0")]
+[assembly: AssemblyVersion("0.4.1.0")]
+[assembly: AssemblyFileVersion("0.4.1.0")]
+[assembly: AssemblyInformationalVersion("0.4.1")]
 #if HELPER
 [assembly: AssemblyTitle("Pipdo screen helper")]
 [assembly: AssemblyDescription("Lets Pipdo see and use the windows you ask it to use")]

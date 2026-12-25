@@ -8,18 +8,23 @@ using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading;
 using System.Windows.Forms;
+using Microsoft.Win32.SafeHandles;
 
 static class Pipdo {
     delegate bool Visitor(IntPtr window, IntPtr data);
     [DllImport("user32.dll")] static extern bool EnumWindows(Visitor callback, IntPtr value);
     [DllImport("user32.dll", CharSet=CharSet.Unicode)] static extern int GetWindowText(IntPtr window, StringBuilder title, int size);
     [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr window);
+    [DllImport("user32.dll")] static extern bool IsWindow(IntPtr window);
     [DllImport("user32.dll")] static extern bool IsIconic(IntPtr window);
     [DllImport("user32.dll")] static extern bool ShowWindowAsync(IntPtr window, int command);
     [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr window);
     [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr window, out int pid);
 
-    static bool FocusWindow(bool justLook = false) {
+    /** The Pipdo window seen last. */
+    public static IntPtr Last;
+
+    public static bool FocusWindow(bool justLook = false) {
         bool found = false;
         EnumWindows((h, unused) => {
             if (!IsWindowVisible(h)) return true;
@@ -31,12 +36,42 @@ static class Pipdo {
             try { using (var p = Process.GetProcessById(pid)) if (p.ProcessName != "msedge") return true; }
             catch { return true; }
             found = true;
+            Last = h;
             if (justLook) return false;
             if (IsIconic(h)) ShowWindowAsync(h, 9);
             SetForegroundWindow(h);
             return false;
         }, IntPtr.Zero);
         return found;
+    }
+
+    /**
+     * Waits until the app server ends. The server can miss that its window closed (when an Edge that was still open
+     * took the window over), and would then run on unseen. So look after the window here: open a new one when you
+     * click Pipdo again, and stop when there has been none for a while.
+     */
+    static bool Watch(Process server, EventWaitHandle asked, bool seen) {
+        int gone = 0;
+        using (var ended = new ManualResetEvent(false)) {
+            ended.SafeWaitHandle = new SafeWaitHandle(server.Handle, false);
+            var either = new WaitHandle[] { ended, asked };
+            for (;;) {
+                int what = WaitHandle.WaitAny(either, 1000);
+                if (what == 0) return gone < 10;
+                // The page can have another title for a moment, so the window itself counts too.
+                if (FocusWindow(what != 1) || (Last != IntPtr.Zero && IsWindow(Last) && IsWindowVisible(Last))) { seen = true; gone = 0; continue; }
+                if (what == 1) { Tell(server, "open"); gone = -10; continue; }
+                if (!seen) continue;
+                gone++;
+                if (gone == 10) Tell(server, null);
+                if (gone == 20) try { server.Kill(); } catch { }
+            }
+        }
+    }
+
+    /** One line for the app server, or null to stop it. */
+    static void Tell(Process server, string line) {
+        try { if (line == null) server.StandardInput.Close(); else { server.StandardInput.WriteLine(line); server.StandardInput.Flush(); } } catch { }
     }
 
     [STAThread]
@@ -46,14 +81,19 @@ static class Pipdo {
             bool quiet = Array.IndexOf(args, "--quiet") >= 0;
             if (FocusWindow(quiet)) return 0;
             bool first;
+            using (var asked = new EventWaitHandle(false, EventResetMode.AutoReset, @"Local\PipdoDesktopOpen"))
             using (var mutex = new Mutex(true, @"Local\PipdoDesktop", out first)) {
-                if (!first) {
-                    if (quiet) return 0;
-                    for (int i = 0; i < 50 && !FocusWindow(); i++) Thread.Sleep(100);
-                    return 0;
+                if (!first && quiet) return 0;
+                // Pipdo is starting, running without a window, or still closing. In that order: wait, ask for a window, take over.
+                for (int i = 0; !first; i++) {
+                    if (FocusWindow()) return 0;
+                    if (i == 2) asked.Set();
+                    if (i == 300) throw new Exception("Pipdo is already running, but its window doesn't open. Restart your PC, then open Pipdo again.");
+                    try { first = mutex.WaitOne(100); } catch (AbandonedMutexException) { first = true; }
                 }
+                asked.Reset();
 #if PORTABLE
-                string root = AppDomain.CurrentDomain.BaseDirectory;
+                string root = AppDomain.CurrentDomain.BaseDirectory, entry = @"services\app-server\src\launch.js";
                 string node = Path.Combine(root, "runtime", "node.exe");
                 if (!File.Exists(node)) throw new Exception("Extract the complete Pipdo ZIP before opening Pipdo.exe.");
                 if (!File.Exists(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86), @"Microsoft\Edge\Application\msedge.exe")) &&
@@ -61,19 +101,18 @@ static class Pipdo {
                     !File.Exists(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), @"Microsoft\Edge\Application\msedge.exe")))
                     throw new Exception("Install Microsoft Edge to open Pipdo.");
 #else
-                string node = "node.exe";
+                string node = "node.exe", entry = @"services\app-server\src\launch.ts";
                 string root = Path.GetFullPath(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, @"..\.."));
 #endif
-                var info = new ProcessStartInfo(node, @"services\app-server\src\launch.ts" + (quiet ? " --quiet" : "")) {
-                    WorkingDirectory = root, UseShellExecute = false, CreateNoWindow = true
+                var info = new ProcessStartInfo(node, entry + " --launcher" + (quiet ? " --quiet" : "")) {
+                    WorkingDirectory = root, UseShellExecute = false, CreateNoWindow = true, RedirectStandardInput = true
                 };
                 AppWindow.SetCurrentProcessExplicitAppUserModelID(AppWindow.Id);
                 using (var server = Process.Start(info)) {
                     var window = new AppWindow(server);
                     if (quiet) for (int i = 0; i < 150 && !server.HasExited && !window.Named(); i++) Thread.Sleep(200);
                     else using (var starting = new Starting(server, window, Path.Combine(root, @"apps\desktop\public\pipdo.ico"))) Application.Run(starting);
-                    server.WaitForExit();
-                    if (server.ExitCode != 0) throw new Exception("Pipdo could not start. Try opening it again. If it keeps happening, restart your PC or install Pipdo again from pipdo.site.");
+                    if (Watch(server, asked, window.Exists) && server.ExitCode != 0) throw new Exception("Pipdo could not start. Try opening it again. If it keeps happening, restart your PC or install Pipdo again from pipdo.site.");
                 }
             }
             return 0;
@@ -141,8 +180,7 @@ class AppWindow {
     bool Find() {
         if (window != IntPtr.Zero) return true;
         int pid = Browser();
-        if (pid == 0) return false;
-        EnumWindows((h, unused) => {
+        if (pid != 0) EnumWindows((h, unused) => {
             int owner;
             GetWindowThreadProcessId(h, out owner);
             if (owner != pid || !IsWindowVisible(h)) return true;
@@ -152,6 +190,8 @@ class AppWindow {
             window = h;
             return false;
         }, IntPtr.Zero);
+        // An Edge that was still open can take the window over. There was no Pipdo window before, so this one is it.
+        if (window == IntPtr.Zero && Pipdo.FocusWindow(true)) window = Pipdo.Last;
         return window != IntPtr.Zero;
     }
 

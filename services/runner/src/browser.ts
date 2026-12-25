@@ -1,7 +1,6 @@
 import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, renameSync, rmSync } from 'node:fs';
 import { dirname } from 'node:path';
-import { chromium } from 'playwright-core';
 import type { BrowserContext, Page } from 'playwright-core';
 import { StepError } from './errors.ts';
 
@@ -38,6 +37,8 @@ export function sha256File(path: string): string {
  */
 export async function openProfile(profileDir: string, opts: { headless: boolean }): Promise<BrowserContext> {
   mkdirSync(profileDir, { recursive: true });
+  // Loaded here because it is large and only reports need it: Pipdo opens faster without it.
+  const { chromium } = await import('playwright-core');
   return chromium.launchPersistentContext(profileDir, {
     channel: 'msedge',
     headless: opts.headless,

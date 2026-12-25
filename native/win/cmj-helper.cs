@@ -67,6 +67,8 @@ namespace CopyMyJob
         [STAThread]
         static int Main(string[] args)
         {
+            // A small job that ends by itself: see once.cs.
+            if (args.Length > 0) return Once.Run(args);
             try { Native.SetProcessDpiAwarenessContext(new IntPtr(-4)); }
             catch { try { Native.SetProcessDPIAware(); } catch { } }
 

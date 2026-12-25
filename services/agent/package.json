@@ -1,7 +1,7 @@
 {
   "name": "@copy-my-job/agent",
   "private": true,
-  "version": "0.4.0",
+  "version": "0.4.1",
   "description": "The screen agent: looks at the screen, decides with your AI, moves the mouse and types. Windows only.",
   "type": "module",
   "exports": {

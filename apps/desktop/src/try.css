@@ -1,11 +1,17 @@
-/* pipdo.site only: the same screens in a small window, without what a web page can't do (listen, speak). */
+/* pipdo.site only: the Live screen in a small window, without the menu and what a web page can't do (listen, speak). */
+body[data-try] .nav,
+body[data-try] .source-trigger,
 body[data-try] .agent-page:has(.live-panel) > .agent-head,
 body[data-try] .live-mic,
-body[data-try] .live-tools button:nth-child(3),
-body[data-try] .live-foot > .row-sub { display: none; }
-body[data-try] .live-say { grid-template-columns: minmax(0, 1fr) auto; }
-body[data-try] .live-lines { height: max(150px, calc(100vh - 400px)); }
-/* While it works, Pause and Stop take a row of their own. The chat gives up that height, so nothing is cut off. */
-body[data-try] .live-panel:has(.run-controls) .live-lines { height: max(98px, calc(100vh - 452px)); }
+body[data-try] .live-tools,
+body[data-try] .live-foot > .row-sub,
 body[data-try] .live-panel ~ * { display: none; }
-@media (max-width: 460px) { body[data-try] .live-foot:has(.run-controls) .live-tools { display: none; } }
+body[data-try] .live-say { grid-template-columns: minmax(0, 1fr) auto; }
+body[data-try] .live-lines { height: max(150px, calc(100vh - 290px)); }
+/* While it works, Pause and Stop take a row of their own. The chat gives up that height, so nothing is cut off. */
+body[data-try] .live-panel:has(.run-controls) .live-lines { height: max(98px, calc(100vh - 342px)); }
+/* On a phone the line above the chat needs two rows. */
+@media (max-width: 460px) {
+  body[data-try] .live-lines { height: max(150px, calc(100vh - 318px)); }
+  body[data-try] .live-panel:has(.run-controls) .live-lines { height: max(98px, calc(100vh - 370px)); }
+}
